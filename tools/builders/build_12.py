@@ -331,7 +331,7 @@ ax1.set_xticks([0, 1]); ax1.set_xticklabels(["before", "after"]); ax1.set_xlim(-
 ax1.set_xlabel("measurement"); ax1.set_ylabel("cycle time (minutes)")
 ax1.set_title("Lines far apart, each one drops a little")
 
-ax2.plot(d, np.full(len(d), 1.25), "o", color="C0", alpha=0.6, label="the six differences")
+ax2.plot(d, np.full(len(d), 1.25), "o", color="C0", alpha=0.6, label="the six differences (two are 1.9)")
 ax2.errorbar(d.mean(), 1, xerr=hw_pair, fmt="o", color="C0", capsize=5,
              label=f"paired 95% CI: {d.mean() - hw_pair:.2f} to {d.mean() + hw_pair:.2f}")
 ax2.errorbar(d.mean(), 0, xerr=hw_unpair, fmt="s", color="C3", capsize=5,
@@ -344,8 +344,8 @@ plt.tight_layout(); plt.show()
 """)
 
 nb.md(r"""
-**Notice that** the six lines are far apart but nearly parallel, each dropping by $0.5$ to $2.2$ minutes, which
-is what a correlation of $0.98$ looks like. Subtracting within a line removes the gap between lines: the standard
+**Notice that** the six lines are far apart (27.8 to 35.2 minutes before the change) while each drops by only
+$0.5$ to $2.2$ minutes, which is what a correlation of $0.98$ looks like. Subtracting within a line removes the gap between lines: the standard
 error falls from $1.48$ to $0.31$, and the interval shrinks from one that covers 0 ($-2.01$ to $4.64$) to one that
 excludes it ($0.52$ to $2.12$). The next cell measures that gain as a function of $\rho$.
 """)
@@ -444,7 +444,7 @@ for the excess nausea rate stretches up to 12 percentage points, which is the nu
 nb.md(r"""
 ## 5. Permutation and rank tests on skewed revenue data
 
-Revenue per user is 95% zeros plus a long right tail. Under $H_0$ (treatment changes nothing) the labels
+Revenue per user is mostly zeros (about 94% in this sample) plus a long right tail. Under $H_0$ (treatment changes nothing) the labels
 are arbitrary, so we shuffle them, recompute the difference of means, and read the p-value off the
 shuffled distribution:
 
@@ -476,17 +476,21 @@ p_perm = (1 + np.sum(np.abs(perm_diffs) >= abs(t_obs))) / (B + 1)
 print(f"\npermutation test: p = {p_perm:.4f}   (B = {B} shuffles)")
 print(f"Welch t-test    : p = {stats.ttest_ind(rev_b, rev_a, equal_var=False).pvalue:.4f}")
 
-counts, edges, patches = plt.hist(perm_diffs, bins=60, color="C0", alpha=0.8,
-                                  label="shuffled differences (red: at least as extreme as observed)")
+# 9 bins between -|t_obs| and +|t_obs|, so both are bin edges (if t_obs is 0, as for the median, any width will do)
+w = 2 * abs(t_obs) / 9 if t_obs != 0 else 1.0
+edges = -abs(t_obs) + w * np.arange(np.floor((perm_diffs.min() + abs(t_obs)) / w), np.floor((perm_diffs.max() + abs(t_obs)) / w) + 2)
+counts, edges, patches = plt.hist(perm_diffs, bins=edges, color="C0", alpha=0.8)
 for patch, left, right in zip(patches, edges[:-1], edges[1:]):
     if abs(left + right) / 2 >= abs(t_obs):
         patch.set_facecolor("C3")
-plt.axvline(t_obs, color="k", ls="--", label=f"observed difference = {t_obs:.2f}")
-plt.axvline(-t_obs, color="k", ls=":", label="its mirror image (two-sided test)")
+obs_line = plt.axvline(t_obs, color="k", ls="--", label=f"observed difference = {t_obs:.2f}")
+mirror_line = plt.axvline(-t_obs, color="k", ls=":", label="its mirror image (two-sided test)")
 plt.ylim(0, counts.max() * 1.45)
 plt.xlabel("mean(B) - mean(A) after shuffling"); plt.ylabel("count")
 plt.title(f"Permutation null distribution: the red tails hold p = {p_perm:.2f}")
-plt.legend(fontsize=8, loc="upper left"); plt.show()
+plt.legend(handles=[Patch(color="C3", alpha=0.8, label="shuffles at least as extreme as observed"),
+                    Patch(color="C0", alpha=0.8, label="shuffles closer to 0"), obs_line, mirror_line],
+           fontsize=8, loc="upper left"); plt.show()
 """)
 
 nb.md(r"""
@@ -557,16 +561,17 @@ print(f"Welch t-test on the same six numbers: p = {stats.ttest_ind(A3, B3, equal
 """)
 
 nb.md(r"""
-Two lessons in one output. First, the treatment *does* raise the purchase rate (6.5% against 5%), yet with
-2,000 users per arm neither test comes close to significance: a handful of large orders dominates the means
-(one order of about 1,000 against an average of 5–6), so the standard error of the difference is huge. This is
-the everyday reality of revenue metrics — they need far more users than conversion metrics, or a more robust
-statistic. Second, the permutation p-value and Welch's p-value are close here because the central limit
-theorem has had 4,000 observations to work with even for this ugly distribution; the permutation test's
-advantage is that it stays valid whatever the distribution: its false-positive rate cannot exceed $\alpha$. That
-does not make a small experiment informative: with 50 users per arm (about five buyers in all) both tests sit far
-below nominal, because there is very little information to work with. A separate simulation of 4,000 such null
-experiments gives rejection rates of 1.5% (permutation) and 1.1% (Welch) at $\alpha = 0.05$.
+Two lessons from the revenue cells above. First, the treatment *does* raise the purchase rate (6.5% against 5%),
+yet with 2,000 users per arm neither the permutation test ($p = 0.63$) nor Welch's test ($p = 0.62$) comes close
+to significance: a handful of large orders dominates the means (one order of about 1,000 against an average of
+5–6), so the standard error of the difference is huge. This is the everyday reality of revenue metrics — they
+need far more users than conversion metrics, or a more robust statistic. Second, the permutation p-value and
+Welch's p-value are close here because the central limit theorem has had 4,000 observations to work with even
+for this ugly distribution; the permutation test's advantage is that it stays valid whatever the distribution:
+its false-positive rate cannot exceed $\alpha$. That does not make a small experiment informative: with 50 users
+per arm (about five buyers in all) both tests sit far below nominal, because there is very little information to
+work with. A separate simulation of 4,000 such null experiments gives rejection rates of 1.5% (permutation) and
+1.1% (Welch) at $\alpha = 0.05$.
 
 Mann–Whitney asks a different question: is a random B user more likely to out-spend a random A user than the
 other way round? Here 6.4% against 5.7%, with 88% of pairs tied at zero. The hand computation matches scipy's
@@ -574,10 +579,11 @@ once ties and the continuity correction are handled. The 3-vs-3 example shows th
 the smallest possible two-sided p-value is $2/20 = 0.10$, so no result from three observations per group can be
 "significant at 5%".
 
-**Try it yourself:** replace the statistic in the permutation loop by `stats.trim_mean(x, 0.01)`, the mean with
-the top and bottom 1% removed. Then try the median or the 20%-trimmed mean and explain why the test returns
-$p = 1$: both are 0 in every shuffle because 94% of users spend nothing. The machinery accepts any statistic, but
-the statistic must be able to see the effect.
+**Try it yourself:** replace the difference of means by the difference of `stats.trim_mean(x, 0.01)` values (the
+mean with the top and bottom 1% removed) in both places it is computed, `t_obs` and the permutation loop. Then try
+the median or the 20%-trimmed mean and explain why the test returns $p = 1$: both statistics are 0 in the observed
+data and in every shuffle, because 94% of users spend nothing. The machinery accepts any statistic, but the
+statistic must be able to see the effect.
 """)
 
 # ---------------------------------------------------------------- 6. CI–test duality, TOST
@@ -849,8 +855,8 @@ plt.tight_layout(); plt.show()
 """)
 
 nb.md(r"""
-**Notice that** both device lines rise by the true effect ($+0.48$ and $+0.51$), while the dashed all-users line
-falls by $1.88$: it joins a mostly-desktop control group to a mostly-mobile treated group, as the marker sizes
+**Notice that** both device lines rise by about the true effect of $+0.5$ ($+0.48$ on mobile, $+0.51$ on
+desktop), while the dashed all-users line falls by $1.88$: it joins a mostly-desktop control group to a mostly-mobile treated group, as the marker sizes
 show. On the right, both designs centre on $+0.5$, so neither is biased; blocking only narrows the spread, from
 sd $0.249$ to $0.149$.
 """)
@@ -945,9 +951,10 @@ print(f"false alarms within the first 5 looks: {np.mean(stop_look <= 5):.0%};"
 """)
 
 nb.md(r"""
-**Notice that** the paths swing widely at first and settle later, because each new batch matters less against
-everything already averaged in, so 58% of the false alarms arrive within the first 5 of 20 looks. Pocock's dotted
-band is crossed far less often: by 4.9% of all 3,000 paths against 24.5% for the dashed line. (The 40 paths drawn
+**Notice that** each path changes a lot between early looks and only a little between late ones, because each new
+batch matters less against everything already averaged in, so 58% of the false alarms arrive within the first 5 of
+20 looks. Pocock's dotted band is crossed far less often: by 4.9% of all 3,000 paths against 24.5% for the dashed
+line. (The 40 paths drawn
 are a slice picked to show about those rates; 40 paths are too few to show them reliably, as the comment in the
 code says.) On the right, stopping early requires a large estimate (at least $0.39$ sd at look 1, only $0.09$ sd
 at look 20), so the earliest false alarms report the largest effects, about $0.47$ sd on average at look 1, when
@@ -1023,8 +1030,8 @@ print(f"{J} paired fold differences (logistic - kNN): mean {diffs.mean():+.4f}, 
 print(f"naive paired t-test        : t = {t_naive:.2f}, p = {p_naive:.4f}   (scipy ttest_1samp: p = {stats.ttest_1samp(diffs, 0).pvalue:.4f})")
 print(f"Nadeau-Bengio corrected    : t = {t_nb:.2f}, p = {p_nb:.4f}   (variance inflated by factor {(1 / J + test_train_ratio) / (1 / J):.1f})")
 
-step = 1 / 114                                                   # folds hold 113 or 114 test examples, so differences live on this grid
-edges = (np.arange(np.floor(diffs.min() / step), np.ceil(diffs.max() / step) + 2) - 0.5) * step
+step = 1 / 114    # 40 folds hold 114 test examples and 10 hold 113, so every difference is a multiple of 1/114 or 1/113, within 0.0004 of a bin centre
+edges = (np.arange(np.round(diffs.min() / step), np.round(diffs.max() / step) + 2) - 0.5) * step   # bins centred on multiples of 1/114
 counts, _, _ = plt.hist(diffs, bins=edges, alpha=0.8, edgecolor="white", label="the 50 fold differences")
 tc_ = stats.t.ppf(0.975, J - 1)
 hw_naive, hw_nb = tc_ * diffs.std(ddof=1) / np.sqrt(J), tc_ * np.sqrt((1 / J + test_train_ratio) * diffs.var(ddof=1))
@@ -1960,8 +1967,9 @@ McNemar ignores the examples both classifiers get right or wrong — they carry 
 *difference* — and asks whether the discordant ones split evenly: under $H_0$, $b \sim \text{Binomial}(b + c, \tfrac12)$,
 so the exact p-value is a binomial test and $\max(|b - c| - 1, 0)^2/(b + c)$ is its chi-square approximation. In the
 tiny example $b = 1$, $c = 2$ and $(|1 - 2| - 1)^2 = 0$. For cross-validation, the $J$ fold differences are
-correlated because training sets overlap; Nadeau and Bengio approximate that correlation by
-$\rho \approx n_{\text{test}}/n$ (with $n = n_{\text{test}} + n_{\text{train}}$), which inflates the variance from
+correlated because training sets overlap. That correlation cannot be estimated from the differences
+themselves, so Nadeau and Bengio put in a fixed heuristic value, $\rho \approx n_{\text{test}}/n$ (with
+$n = n_{\text{test}} + n_{\text{train}}$), which inflates the variance from
 $s_d^2/J$ to $(1/J + \rho/(1 - \rho))\,s_d^2 = (1/J + n_{\text{test}}/n_{\text{train}})\,s_d^2$ — with $J = 50$ and
 $n_{\text{test}}/n_{\text{train}} = 1/4$ a factor $13.5$, so $|t|$ shrinks by about $3.7$. Setting
 $n_{\text{test}} = 0$ recovers the naive paired t-test, which is the comparison the last check makes. The

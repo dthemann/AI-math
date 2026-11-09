@@ -5,7 +5,7 @@ build_14.py — generates lesson.ipynb, exercises.ipynb and solutions.ipynb for
 
 Run from the repository root:
 
-    python3 _authoring/builders/build_14.py
+    python3 tools/builders/build_14.py
     python3 tools/run_notebooks.py part-5-learning-theory/14-information-theory
 
 All hidden answers are computed here by *executing* the reference solutions and hashing
@@ -31,12 +31,14 @@ nb = Notebook("Module 14 — Information Theory")
 nb.md(r"""
 This notebook is the runnable companion to the concept guide: read [README.md](README.md) first, or keep
 it open alongside. Every section below mirrors a numbered section of the guide. We measure the surprise
-of coin flips, dice and a rare diagnosis; draw the binary entropy curve and compute the entropy of English
-letters; build a Huffman coder with `heapq` and compare its expected length with the entropy; compute
-cross-entropy and KL divergence and watch forward and reverse KL fit a Gaussian to two-humped data in
-opposite ways; estimate mutual information from a table and from samples; draw Jensen's inequality and the
-ELBO; solve a maximum-entropy problem; compute information gain for a triage table and for the iris data;
-sweep the temperature of a softmax; and finish with the capacity of a noisy channel.
+of coin flips, dice and a rare diagnosis; draw the binary entropy curve, compute the entropy of English
+letters and draw the chain rule as bars; build a Huffman coder with `heapq` and compare its expected length
+with the entropy; compute cross-entropy and KL divergence, watch forward and reverse KL fit a Gaussian to
+two-humped data in opposite ways and draw both objectives to see why; estimate mutual information from a
+table and from samples, and see how the binned estimate depends on the number of bins; draw Jensen's
+inequality and the ELBO with its two competing terms; solve a maximum-entropy problem; compute information
+gain for a triage table and for the iris data; compare temperature with top-$k$ and top-$p$ truncation; and
+finish with the capacity of a noisy channel and the rate–error trade-off of repetition codes.
 
 Everything is plain NumPy first; library calls (`scipy.stats.entropy`, `mutual_info_regression`,
 `DecisionTreeClassifier`) appear only afterwards, to confirm the hand computation.
@@ -81,28 +83,36 @@ events = [
     ("rare disease: 'you have it', p = 1e-4",  1e-4),
     ("rare disease: 'you do not', p = 0.9999", 1 - 1e-4),
 ]
-print(f"{'event':45s} {'bits':>8s} {'nats':>8s}")
+print(f"{'event':45s} {'bits':>10s} {'nats':>10s}")
 for name, p in events:
-    print(f"{name:45s} {surprise_bits(p):8.4f} {-np.log(p):8.4f}")
+    print(f"{name:45s} {surprise_bits(p):10.6f} {-np.log(p):10.6f}")
 
 print(f"\nadditivity: I(1/36) = {surprise_bits(1/36):.4f}  =  I(1/6) + I(1/6) = {2 * surprise_bits(1/6):.4f}")
 print(f"unit conversion: 1 nat = {1/LN2:.4f} bits,  1 bit = {LN2:.4f} nats")
 print(f"twenty yes/no questions distinguish up to 2^20 = {2**20:,} objects")
 
-p_grid = np.linspace(0.005, 1, 400)
-plt.plot(p_grid, -np.log2(p_grid))
-for name, p in events[:3]:
-    plt.plot(p, -np.log2(p), "o", color="C3")
-    plt.annotate(f"p = {p:.3g}", (p, -np.log2(p)), textcoords="offset points", xytext=(6, 4), fontsize=8)
-plt.xlabel("probability p of the outcome"); plt.ylabel("information  -log2 p  (bits)")
-plt.title("Rarer outcomes carry more information"); plt.show()
+# on a logarithmic p axis, -log2 p is a straight line: every halving of p adds exactly one bit
+p_grid = np.logspace(-5, 0, 400)
+plt.figure(figsize=(8, 4.2))
+plt.semilogx(p_grid, -np.log2(p_grid), color="C0", label="information  -log2 p")
+for (name, p), marker, colour in zip(events, "osD^vP", ["C1", "C2", "C3", "C4", "C5", "C6"]):
+    plt.plot(p, surprise_bits(p), marker, color=colour, ms=7, label=f"{name}  ->  {surprise_bits(p):.3g} bits")
+plt.plot([1e-2, 1e-3, 1e-3], [surprise_bits(1e-2), surprise_bits(1e-2), surprise_bits(1e-3)], color="k", lw=1)
+plt.text(np.sqrt(1e-2 * 1e-3), surprise_bits(1e-2) - 1.2, "p / 10", ha="center", fontsize=8)
+plt.text(1e-3 / 1.25, 0.5 * (surprise_bits(1e-2) + surprise_bits(1e-3)), "+3.32 bits\n(+1 bit per halving)",
+         ha="right", va="center", fontsize=8)
+plt.xlabel("probability p of the outcome (log scale)"); plt.ylabel("information  -log2 p  (bits)")
+plt.title("Rarer outcomes carry more information: one bit more each time p halves")
+plt.legend(fontsize=8, loc="upper right"); plt.show()
 """)
 
 nb.md(r"""
-Tails on the 90/10 coin carries $3.32$ bits, twenty times the $0.15$ bits of heads: the logarithm
+Tails on the 90/10 coin carries $3.32$ bits, about 22 times the $0.15$ bits of heads: the logarithm
 stretches small probabilities. Being told you *do not* have a one-in-ten-thousand disease carries
 $0.00014$ bits — you already knew. And the two-dice outcome carries exactly twice the information of one
-die, which is the additivity that forces the logarithm in the first place.
+die, which is the additivity that forces the logarithm in the first place. On the logarithmic $p$ axis the
+surprise is a straight line: each halving of $p$ adds exactly one bit, each factor of ten adds
+$\log_2 10 = 3.32$ bits.
 """)
 
 # ---------------------------------------------------------------- 2. entropy
@@ -150,10 +160,11 @@ print(f"scipy.stats.entropy(p_letters, base=2) = {sp_entropy(p_letters, base=2):
 """)
 
 nb.md(r"""
-Single-letter frequencies alone bring English from $4.70$ to $4.18$ bits per letter — as unpredictable as a
-uniform choice among about 18 letters rather than 26. Shannon's guessing experiments, which use long
-context, push the figure down to roughly 1 bit per letter; the gap between $4.18$ and $1$ is the information
-carried by *spelling and grammar*, which a unigram model cannot see and a language model can.
+Single-letter frequencies alone bring English from $4.70$ to $4.18$ bits per letter (26 letters, no space, as
+in the guide, whose "about $4.1$" is Shannon's 1951 value of $4.14$ from a slightly different frequency
+table) — as unpredictable as a uniform choice among about 18 letters rather than 26. Shannon's guessing experiments,
+which use long context, push the figure down to roughly 1 bit per letter; the gap between $4.18$ and $1$ is
+the information carried by *spelling and grammar*, which a unigram model cannot see and a language model can.
 
 **Try it yourself:** replace `loaded` by `[0.95, 0.01, 0.01, 0.01, 0.01, 0.01]` — how many bits does the die
 produce per roll now, and how does that compare with $H_b(0.05)$?
@@ -161,7 +172,8 @@ produce per roll now, and how does that compare with $H_b(0.05)$?
 ### Joint and conditional entropy, and the chain rule
 
 For the weather–umbrella table of the guide we compute $H(X)$, $H(Y)$, $H(X, Y)$, then $H(Y \mid X)$ two
-ways: by the chain rule $H(X, Y) - H(X)$ and directly as $\sum_x p(x)\,H(Y \mid X = x)$.
+ways: by the chain rule $H(X, Y) - H(X)$ and directly as $\sum_x p(x)\,H(Y \mid X = x)$. Then we draw the
+chain rule as bars, so that the mutual information of Section 5 appears as a length.
 """)
 
 nb.code(r"""
@@ -179,6 +191,38 @@ for i, w in enumerate(["sun", "rain"]):
 print(f"direct:       H(Y|X) = sum_x p(x) H(Y|X=x) = {cond_direct:.4f}")
 print(f"\nconditioning reduces uncertainty: H(Y) - H(Y|X) = {H_Y - (H_XY - H_X):.4f} bits  (= the mutual information, Section 5)")
 print(f"independent check: if X, Y were independent, H(X,Y) would be H(X) + H(Y) = {H_X + H_Y:.4f} > {H_XY:.4f}")
+""")
+
+nb.code(r"""
+# The chain rule as lengths: conditioning in either order adds up to the same joint entropy
+H_Y_given_X, H_X_given_Y = H_XY - H_X, H_XY - H_Y
+I_XY = H_X + H_Y - H_XY
+fig, ax = plt.subplots(figsize=(8, 3.2))
+ax.barh(2, H_XY, color="0.6", edgecolor="k")
+ax.text(H_XY / 2, 2, f"H(X,Y) = {H_XY:.4f}", ha="center", va="center")
+ax.barh(1, H_X, color="C0", edgecolor="k")
+ax.barh(1, H_Y_given_X, left=H_X, color="C0", alpha=0.35, hatch="//", edgecolor="k")
+ax.text(H_X / 2, 1, f"H(X) = {H_X:.4f}", ha="center", va="center", color="w")
+ax.text(H_X + H_Y_given_X / 2, 1, f"H(Y|X) = {H_Y_given_X:.4f}", ha="center", va="center")
+ax.barh(0, H_X_given_Y, color="C1", alpha=0.35, hatch="\\\\", edgecolor="k")
+ax.barh(0, H_Y, left=H_X_given_Y, color="C1", edgecolor="k")
+ax.text(H_X_given_Y / 2, 0, f"H(X|Y) = {H_X_given_Y:.4f}", ha="center", va="center")
+ax.text(H_X_given_Y + H_Y / 2, 0, f"H(Y) = {H_Y:.4f}", ha="center", va="center", color="w")
+ax.axvspan(H_X_given_Y, H_X, color="C2", alpha=0.25)
+ax.annotate(f"overlap = I(X;Y) = {I_XY:.4f} bits", xy=((H_X_given_Y + H_X) / 2, 2.45), xytext=(1.05, 2.72),
+            arrowprops=dict(arrowstyle="->"), fontsize=9)
+ax.set_yticks([2, 1, 0], ["joint", "X first:\nH(X) + H(Y|X)", "Y first:\nH(X|Y) + H(Y)"])
+ax.set_xlabel("bits"); ax.set_ylabel("way of splitting H(X,Y)"); ax.set_ylim(-0.6, 3.0); ax.set_xlim(0, 1.8)
+ax.set_title("Weather and umbrella: the chain rule in both orders")
+plt.tight_layout(); plt.show()
+""")
+
+nb.md(r"""
+**Notice that** both stacked rows have the same total length, $H(X, Y) = 1.6855$ bits (the chain rule taken
+in either order), and that the $H(X)$ bar and the $H(Y)$ bar overlap on a stretch $0.2564$ bits long. That
+shared stretch is the mutual information $I(X; Y)$ of Section 5: the uncertainty about the umbrella that the
+weather removes, and equally the uncertainty about the weather that the umbrella removes. (The two hatched
+conditional entropies are equal here only because both marginals happen to be $(0.6, 0.4)$.)
 """)
 
 nb.md(r"""
@@ -274,10 +318,16 @@ nb.code(r"""
 lengths_en = np.array([len(codes_en[s]) for s in letters[order]])
 ideal_en = -np.log2(p_letters[order])
 xpos = np.arange(26)
+plt.figure(figsize=(9, 4))
 plt.bar(xpos - 0.2, lengths_en, width=0.4, label="Huffman code length")
 plt.bar(xpos + 0.2, ideal_en, width=0.4, label="ideal length -log2 p")
+plt.plot(xpos, np.ceil(ideal_en), "k_", ms=12, mew=2, label="Shannon code length ceil(-log2 p)")
 plt.xticks(xpos, letters[order]); plt.xlabel("letter (most to least frequent)"); plt.ylabel("bits")
-plt.title("Huffman lengths track -log2 p, rounded to integers"); plt.legend(); plt.show()
+plt.title(f"Huffman lengths straddle -log2 p:  L = {L_en:.3f} vs H = {H_letters:.3f} bits/letter")
+plt.legend(loc="upper left"); plt.show()
+n_above, n_below = int(np.sum(lengths_en > ideal_en)), int(np.sum(lengths_en < ideal_en))
+print(f"Huffman length above -log2 p for {n_above} letters, below it for {n_below};  "
+      f"the Shannon code ceil(-log2 p) rounds every letter up and averages {p_letters[order] @ np.ceil(ideal_en):.4f} bits/letter\n")
 
 # arithmetic coding: a whole text costs -sum log2 p(c) + 2 bits under the model -- no rounding per symbol
 text = ("information is the resolution of uncertainty and a good model of the next symbol "
@@ -290,18 +340,23 @@ n = len(chars)
 print(f"text of {n} letters:")
 print(f"  fixed 5-bit code   : {5 * n:5d} bits  ({5:.3f} bits/letter)")
 print(f"  Huffman (unigram)  : {bits_huff:5d} bits  ({bits_huff / n:.3f} bits/letter)")
-print(f"  arithmetic (unigram): {bits_arith:7.1f} bits  ({bits_arith / n:.3f} bits/letter)  = total log-loss of the model + 2")
+print(f"  arithmetic (unigram): {bits_arith:7.1f} bits  ({bits_arith / n:.3f} bits/letter)  = total log-loss of the model + 2 (the coder's upper bound)")
 print(f"  model entropy H    : {H_letters:.3f} bits/letter (expected cost if the text really came from the unigram model)")
 """)
 
 nb.md(r"""
-Huffman gives "e" and "t" three-bit codes and "q" and "z" ten-bit codes; the integer lengths hug the ideal
-$-\log_2 p$ from above, and the expected length lands within a few hundredths of a bit of the entropy. The
-arithmetic coder removes even that rounding: its length *is* the model's log-loss on the text, plus two bits.
-That identity is the reason a language model's cross-entropy loss, in bits, is literally a compression rate.
+Huffman gives "e" and "t" three-bit codes and "j", "x", "q" and "z" nine-bit codes. The integer lengths
+straddle the ideal $-\log_2 p$: above it for frequent letters such as "e" and "a", below it for "t" and for
+the rare letters ("z" gets 9 bits against an ideal $10.4$), because Huffman minimises the *average* length,
+not each codeword. Only the Shannon code $\lceil -\log_2 p \rceil$ (the black dashes) always rounds up, and it
+pays for that with $4.58$ bits per letter. The Huffman expected length still lands within $0.03$ bits of the
+entropy. The arithmetic coder removes even that rounding: its length is the model's log-loss on the text plus
+at most two bits (the cell charges the full two). That bound is the reason a language model's cross-entropy
+loss, in bits, is literally a compression rate.
 
 **Try it yourself:** replace the unigram model by the uniform distribution (`p_model = {c: 1/26 ...}`) and
-recompute `bits_arith` — the cost should jump to exactly $\log_2 26 = 4.70$ bits per letter.
+recompute `bits_arith` — the cost should jump to $\log_2 26 = 4.70$ bits per letter plus the coder's two-bit
+overhead ($4.72$ bits per letter over these 98 letters).
 """)
 
 # ---------------------------------------------------------------- 4. CE and KL
@@ -372,6 +427,9 @@ print(f"reverse KL(q||p) minimiser: mu = {mu_r:6.3f}, sigma = {sig_r:.3f}   KL =
 print(f"cross-check: forward KL of the reverse fit = {kl_grid(p_mix, q_pdf(rev.x)):.3f};  reverse KL of the forward fit = {kl_grid(q_pdf(fwd.x), p_mix):.3f}")
 broad = minimize(lambda th: kl_grid(q_pdf(th), p_mix), np.array([0.0, np.log(3.0)]), method="Nelder-Mead")
 print(f"reverse KL also has a broad *local* optimum at mu = {broad.x[0]:.3f}, sigma = {np.exp(broad.x[1]):.3f} with KL = {broad.fun:.4f} > {rev.fun:.4f}")
+gap_q = norm.cdf(1.5, mu_f, sig_f) - norm.cdf(-1.5, mu_f, sig_f)
+gap_p = 0.5 * (norm.cdf(1.5, -3, 1) - norm.cdf(-1.5, -3, 1)) + 0.5 * (norm.cdf(1.5, 3, 1) - norm.cdf(-1.5, 3, 1))
+print(f"probability of the empty middle |x| < 1.5: {gap_q:.4f} under the forward fit q,  {gap_p:.4f} under p")
 
 fig, axes = plt.subplots(1, 2, figsize=(11, 3.8), sharey=True)
 for ax, th, name in zip(axes, (fwd.x, rev.x), ("forward KL(p||q): mode-covering", "reverse KL(q||p): mode-seeking")):
@@ -383,13 +441,63 @@ axes[0].set_ylabel("density"); plt.tight_layout(); plt.show()
 
 nb.md(r"""
 Forward KL forces $q$ to put mass wherever $p$ has it (otherwise $\log(p/q)$ explodes), so the fit is one
-broad Gaussian over both humps with most of its mass in the empty middle. Reverse KL punishes $q$ only for
-mass where $p$ is small, so it hugs a single hump and ignores half the data; the other hump is an equally
-good optimum, and a wide Gaussian in the middle is a *worse* local optimum that a poorly initialised optimiser
-can get stuck in. This is the quantitative content of "VI approximations are too narrow".
+broad Gaussian over both humps whose peak sits in the empty middle: over a third of its mass ($36\%$) lies in
+$|x| < 1.5$, where $p$ has only $6.7\%$. Reverse KL punishes $q$ only for mass where $p$ is small, so it hugs a single hump and
+ignores half the data; the other hump is an equally good optimum, and a wide Gaussian in the middle is a
+*worse* local optimum that a poorly initialised optimiser can get stuck in. This is the quantitative content
+of "VI approximations are too narrow".
 
 **Try it yourself:** change `theta0` to `[-1.0, 0.0]` — the reverse fit should jump to the *left* hump, while
 the forward fit lands on the same broad Gaussian. Then try `[0.0, np.log(3.0)]`.
+
+To see *why* the optimisers stop where they do, we draw both objectives as functions of the mean $\mu$ of
+$q$: on the left with the width $\sigma$ re-optimised for every $\mu$, on the right with $\sigma$ held at the
+two starting widths used above.
+""")
+
+nb.code(r"""
+# Both objectives as functions of the mean mu of q
+mus = np.linspace(-6, 6, 61)
+sig_grid = np.geomspace(0.6, 5, 30)
+fwd_profile = np.array([kl_grid(p_mix, norm.pdf(x, m, np.sqrt(10 + m**2))) for m in mus])  # forward KL: best sigma^2 = E_p[(X - mu)^2] = 10 + mu^2
+rev_profile = np.array([min(kl_grid(norm.pdf(x, m, s), p_mix) for s in sig_grid) for m in mus])
+s0 = float(np.exp(theta0[1]))                                             # starting width of `rev` (1 unless theta0 is changed)
+rev_s0 = np.array([kl_grid(norm.pdf(x, m, s0), p_mix) for m in mus])     # reverse KL at the starting width of `rev`
+# with sigma = 3 the grid x is too narrow: it would drop the tail beyond |x| = 12, where log(q/p) is more than
+# 30 nats (0.06 nats would be missing at mu = 3), so this curve uses a wider grid
+x_w = np.linspace(-25, 25, 8335)
+p_w = 0.5 * norm.pdf(x_w, -3, 1) + 0.5 * norm.pdf(x_w, 3, 1)
+def rev_kl_s3(m):                                                         # reverse KL(N(m, 3^2) || p) on the wide grid
+    return float(np.trapezoid(norm.pdf(x_w, m, 3.0) * (norm.logpdf(x_w, m, 3.0) - np.log(p_w)), x_w))
+rev_s3 = np.array([rev_kl_s3(m) for m in mus])                           # reverse KL with sigma = 3 (start of `broad`)
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4), sharey=True)
+ax1.plot(mus, fwd_profile, label="forward KL(p||q)")
+ax1.plot(mus, rev_profile, label="reverse KL(q||p)")
+ax1.plot(mu_f, fwd.fun, "o", color="C0", label=f"forward optimum ({fwd.fun:.3f})")
+ax1.plot([mu_r, -mu_r], [rev.fun] * 2, "o", color="C1", label=f"reverse optima at mu = +-{abs(mu_r):.2f} ({rev.fun:.3f})")
+ax1.plot(broad.x[0], broad.fun, "o", color="C1", mfc="white", label=f"reverse local optimum ({broad.fun:.3f})")
+ax1.set_xlabel("mean mu of q  (sigma re-optimised at each mu)"); ax1.set_ylabel("KL (nats)")
+ax1.set_title("Forward KL: one bowl.  Reverse KL: three valleys"); ax1.set_ylim(0, 2.5); ax1.legend(fontsize=8, loc="upper center")
+ax2.plot(mus, rev_s0, color="C1", label=f"sigma = {s0:g}")
+ax2.plot(mus, rev_s3, color="C1", ls="--", label="sigma = 3")
+ax2.plot(theta0[0], kl_grid(norm.pdf(x, theta0[0], s0), p_mix), "ks", label=f"start of rev: mu = {theta0[0]:g}, sigma = {s0:g}")
+ax2.plot(0, rev_kl_s3(0.0), "kD", mfc="white", label="start of broad: mu = 0, sigma = 3")
+ax2.set_xlabel("mean mu of q  (sigma held fixed)"); ax2.set_title("Reverse KL seen from the two starting widths")
+ax2.legend(fontsize=8, loc="lower center"); plt.tight_layout(); plt.show()
+
+ridge = rev_profile[(np.abs(mus) > 0.5) & (np.abs(mus) < 2.9)].max()
+print(f"reverse-KL profile: valleys {rev_profile.min():.3f} at mu = +-3, local optimum {broad.fun:.3f} at mu = 0, ridges up to {ridge:.3f} in between")
+print(f"forward-KL profile: a single minimum {fwd.fun:.3f} at mu = 0, rising to {fwd_profile[-1]:.3f} at mu = 6")
+""")
+
+nb.md(r"""
+**Notice that** the forward objective is a single bowl (lowest, $0.462$ nats, at $\mu = 0$), so every start
+ends at the broad fit, while the reverse objective has two deep valleys at $\mu = \pm 3$ ($0.689$ nats) and a
+shallow third one at $\mu = 0$ ($0.840$) behind ridges near $\mu = \pm 2$. Seen at the starting widths, a
+narrow $q$ ($\sigma = 1$) placed at $\mu = 1$ sits on a slope that runs down to the right hump, while a wide
+$q$ ($\sigma = 3$) at $\mu = 0$ already sits at the bottom of its own bowl: exactly where the two optimisers
+stopped.
 
 ### KL between Gaussians: closed form vs Monte Carlo
 
@@ -412,8 +520,9 @@ print(f"\nVAE regulariser KL(N(mu, sigma^2) || N(0,1)) for mu = 0.5, sigma = 0.8
 
 nb.md(r"""
 The narrow distribution is cheap to describe with the wide one ($0.443$ nats) but not the other way round
-($1.307$ nats), and the Monte Carlo estimates agree with the formula to within their standard errors. The
-last line is the per-dimension KL term of every variational autoencoder.
+($1.307$ nats), and the Monte Carlo estimates agree with the formula to within about one and a half
+standard errors ($0.003$ nats at most). The last line is the per-dimension KL term of every variational
+autoencoder.
 """)
 
 # ---------------------------------------------------------------- 5. mutual information
@@ -422,8 +531,8 @@ nb.md(r"""
 
 $I(X; Y) = H(X) + H(Y) - H(X, Y) = D_{\mathrm{KL}}\big(p(x,y)\,\|\,p(x)p(y)\big)$. First from the joint
 table of the diagnostic test (prevalence 1%, sensitivity 0.99, specificity 0.95), then *estimated* from
-samples of a relation with zero correlation but strong dependence — including the bias of the plug-in
-estimate and a shuffle null.
+samples of a relation with zero correlation but strong dependence — including the two opposite biases of
+the binned plug-in estimate and a shuffle null.
 """)
 
 nb.code(r"""
@@ -480,23 +589,71 @@ print(f"\nGaussian rho = {rho}: exact I = {-0.5 * np.log2(1 - rho**2):.4f} bits;
 
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 3.8))
 ax1.scatter(xs[:1500], ys[:1500], s=4, alpha=0.5)
-ax1.set_xlabel("x"); ax1.set_ylabel("y = x^2 + noise"); ax1.set_title(f"corr = {np.corrcoef(xs, ys)[0, 1]:+.3f}, but I = {mi_obs:.2f} bits")
-ax2.hist(null, bins=30, alpha=0.7, label="shuffle null (Y permuted)")
+ax1.set_xlabel("x"); ax1.set_ylabel("y = x^2 + noise")
+ax1.set_title(f"corr = {np.corrcoef(xs, ys)[0, 1]:+.3f}, but binned MI = {mi_obs:.2f} bits")
+hist_counts, _, _ = ax2.hist(null, bins=30, alpha=0.7, label="shuffle null (Y permuted)")
+ax2.set_ylim(0, 1.4 * hist_counts.max())              # headroom for the legend and the note
 ax2.axvline(mm_bias, color="k", ls="--", label=f"Miller-Madow bias {mm_bias:.4f}")
+ax2.annotate(f"observed value {mi_obs:.3f} bits:\nfar off to the right  →", xy=(0.98, 0.78), xycoords="axes fraction",
+             ha="right", fontsize=9)
+ax2.yaxis.set_major_locator(plt.MaxNLocator(integer=True))
 ax2.set_xlabel("plug-in mutual information under independence (bits)"); ax2.set_ylabel("count")
-ax2.set_title(f"Independence null  (observed value {mi_obs:.3f} bits is far off to the right)")
-ax2.legend(fontsize=8); plt.tight_layout(); plt.show()
+ax2.set_title(f"Independence null of the {bins} x {bins} plug-in estimate")
+ax2.legend(fontsize=8, loc="upper left"); plt.tight_layout(); plt.show()
 """)
 
 nb.md(r"""
-Correlation sees nothing ($+0.02$); mutual information sees more than a bit of dependence. But notice the
-null: with $10 \times 10$ bins and 5,000 points, *independent* data still produce about $0.012$ bits of
-spurious information, in line with the Miller–Madow formula, and with fewer samples or more bins that bias
-grows quickly — never read a small positive estimate as evidence of dependence without a null. For the
-correlated Gaussians the coarse binning *under*-estimates the exact $1.198$ bits, while the
+Correlation sees nothing ($+0.02$); mutual information sees more than a bit of dependence. The exact value
+for this relation is $1.80$ bits (computed by numerical integration in the next cell): the $k$-NN estimate
+($1.81$) finds it, while the 10-bin estimate loses a quarter of it to coarse binning. But notice the null:
+with $10 \times 10$ bins and 5,000 points, *independent* data still produce about $0.012$ bits of spurious
+information, in line with the Miller–Madow formula, and with fewer samples or more bins that bias grows
+quickly — never read a small positive estimate as evidence of dependence without a null. For the correlated
+Gaussians the coarse binning *under*-estimates the exact $1.198$ bits as well, while the
 $k$-nearest-neighbour estimator comes closer: estimator choice matters.
 
 **Try it yourself:** set `bins = 30` and re-run — the observed value and the null both rise. Which rises more?
+The plot below answers it for every bin count.
+""")
+
+nb.code(r"""
+# The binned estimate depends on the bin count -- the same 5,000 points (xs, ys) as above
+rng_bins = np.random.default_rng(1405)       # its own generator, so the shared rng's later numbers are unchanged
+bin_counts = np.array([2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60])
+mi_by_bins = np.array([mi_binned_bits(xs, ys, b) for b in bin_counts])
+null_by_bins = np.array([np.mean([mi_binned_bits(xs, rng_bins.permutation(ys), b) for _ in range(10)])
+                         for b in bin_counts])
+
+# exact I(X;Y) for X ~ U(-2, 2), Y = X^2 + N(0, 0.3^2):  I = h(Y) - h(Y|X) = h(Y) - h(noise),
+# with the density of Y obtained by numerical integration over x
+xg = np.linspace(-2, 2, 801); yg = np.linspace(-2.5, 6.5, 1201)
+f_y = 0.25 * np.trapezoid(norm.pdf(yg[:, None] - xg[None, :]**2, 0, 0.3), xg, axis=1)
+I_true = -np.trapezoid(f_y * np.log2(np.maximum(f_y, 1e-300)), yg) - gaussian_diff_entropy_bits(0.3)
+
+N_pts = len(xs)
+plt.figure(figsize=(7.5, 4.3))
+plt.plot(bin_counts, mi_by_bins, "o-", label="plug-in estimate on the data")
+plt.plot(bin_counts, null_by_bins, "s-", color="C3", label="shuffle-null mean (independence)")
+plt.plot(bin_counts, (bin_counts - 1)**2 / (2 * N_pts * LN2), "k:", label="Miller-Madow (B-1)^2 / (2N ln 2)")
+plt.axhline(I_true, color="k", ls="--", lw=1, label=f"exact I(X;Y) = {I_true:.2f} bits")
+plt.axhline(mi_knn, color="C1", lw=1.5, alpha=0.7, label=f"k-NN estimate = {mi_knn:.2f} bits")
+plt.axvline(bins, color="gray", lw=0.8)
+plt.annotate(f"B = {bins} (used above)", (bins, 0.25), textcoords="offset points", xytext=(4, 0), fontsize=8)
+plt.xlabel("bins per axis B"); plt.ylabel("mutual information (bits)")
+plt.title("Binned MI: coarse bins lose information, fine bins invent it")
+plt.legend(fontsize=8, loc="center right"); plt.show()
+at = lambda b: int(np.flatnonzero(bin_counts == b)[0])
+print(f"exact I = {I_true:.3f} bits;  B = 10: {mi_by_bins[at(10)]:.3f};  B = 30: {mi_by_bins[at(30)]:.3f} (null {null_by_bins[at(30)]:.3f});"
+      f"  B = 60: {mi_by_bins[at(60)]:.3f} (null {null_by_bins[at(60)]:.3f})")
+""")
+
+nb.md(r"""
+**Notice that** the estimate on the real data climbs from $0$ bits at $B = 2$ (splitting $x$ at $0$ cannot
+see a symmetric parabola) through $1.35$ bits at $B = 10$ towards the exact $1.80$ bits, because coarse bins
+throw information away, while the independence floor rises like $(B-1)^2/(2N\ln 2)$ and reaches about
+$0.5$ bits at $B = 60$, where the plug-in value ($1.95$) overshoots the truth. So the binned estimate carries
+two opposite biases, and the bin count only trades one for the other. The $k$-NN estimate ($1.81$) needs no
+bins at all.
 """)
 
 # ---------------------------------------------------------------- 6. Jensen / ELBO
@@ -528,9 +685,12 @@ def elbo(q):
     return float(np.sum(q * np.log(lik)) - kl_nats(q, prior))     # E_q[log p(x|z)] - KL(q || prior)
 
 print(f"\n{'q(z=1)':>7s} {'E_q log p(x|z)':>15s} {'KL(q||prior)':>13s} {'ELBO':>8s} {'gap':>8s} {'KL(q||post)':>12s}")
-for q1 in (0.2, 0.5, 0.8, 0.95):
+q_table = (0.2, 0.5, 0.8, 0.95)
+for q1 in q_table:
     q = np.array([q1, 1 - q1])
-    print(f"{q1:7.2f} {np.sum(q * np.log(lik)):15.4f} {kl_nats(q, prior):13.4f} {elbo(q):8.4f} {np.log(evidence) - elbo(q):8.4f} {kl_nats(q, posterior):12.4f}")
+    # the gap and the KL are >= 0; max(..., 0) removes a floating-point round-off at q = 0.8 (KL(q || posterior) comes out as -4.4e-17 and would print as -0.0000)
+    gap, kl_post = max(np.log(evidence) - elbo(q), 0.0), max(kl_nats(q, posterior), 0.0)
+    print(f"{q1:7.2f} {np.sum(q * np.log(lik)):15.4f} {kl_nats(q, prior):13.4f} {elbo(q):8.4f} {gap:8.4f} {kl_post:12.4f}")
 
 q_grid = np.linspace(0.001, 0.999, 500)
 elbos = np.array([elbo([q1, 1 - q1]) for q1 in q_grid])
@@ -546,7 +706,8 @@ ax1.set_xlabel("x"); ax1.set_ylabel("log2 x"); ax1.set_title("Jensen: the chord 
 ax2.plot(q_grid, elbos, label="ELBO(q)")
 ax2.axhline(np.log(evidence), color="k", ls="--", label=f"log p(x) = {np.log(evidence):.3f}")
 ax2.plot(q_grid, np.log(evidence) - gaps, ":", color="C3", lw=2, label="log p(x) - KL(q || posterior)")
-ax2.axvline(posterior[0], color="gray", lw=1)
+ax2.plot(q_table, [elbo([q1, 1 - q1]) for q1 in q_table], "o", color="C0", ms=5, label="q values of the table")
+ax2.axvline(posterior[0], color="gray", lw=1, label=f"true posterior q(z = 1) = {posterior[0]:.1f}")
 ax2.set_xlabel("q(z = 1)"); ax2.set_ylabel("nats"); ax2.set_title("The ELBO touches log p(x) exactly at the posterior")
 ax2.set_ylim(-2.5, 0); ax2.legend(fontsize=8); plt.tight_layout(); plt.show()
 """)
@@ -555,8 +716,36 @@ nb.md(r"""
 The dotted curve $\log p(x) - D_{\mathrm{KL}}(q \,\|\, p(z \mid x))$ lies exactly on top of the ELBO: the
 identity is exact, not approximate, and the bound is tight only at $q = p(z \mid x) = (0.8, 0.2)$. Moving
 $q$ towards $0.95$ improves the reconstruction term but pays more KL to the prior; the posterior is where
-the two balance. A VAE does this optimisation with a neural network producing $q$ and gradient steps instead
-of a grid.
+the two balance, as the next plot shows term by term. A VAE does this optimisation with a neural network
+producing $q$ and gradient steps instead of a grid.
+""")
+
+nb.code(r"""
+# The ELBO is the sum of two terms that pull in opposite directions
+recon = q_grid * np.log(lik[0]) + (1 - q_grid) * np.log(lik[1])         # E_q[log p(x|z)]: a straight line in q
+kl_prior = np.array([kl_nats([q1, 1 - q1], prior) for q1 in q_grid])    # KL(q || prior): zero only at the prior
+
+fig, ax = plt.subplots(figsize=(7.5, 4.3))
+ax.plot(q_grid, recon, color="C0", label="reconstruction  E_q[log p(x|z)]")
+ax.plot(q_grid, -kl_prior, color="C1", label="minus KL(q || prior)")
+ax.plot(q_grid, elbos, color="C2", lw=2.5, label="ELBO = sum of the two")
+ax.axhline(np.log(evidence), color="k", ls="--", lw=1, label=f"log p(x) = {np.log(evidence):.3f}")
+ax.axvline(posterior[0], color="gray", lw=1, label=f"true posterior q(z = 1) = {posterior[0]:.1f}")
+for q1, offset in ((0.5, (-10, -14)), (0.8, (-10, -14)), (0.95, (-36, -12))):
+    ax.plot(q1, elbo([q1, 1 - q1]), "o", color="C2")
+    ax.annotate(f"q = {q1}", (q1, elbo([q1, 1 - q1])), textcoords="offset points", xytext=offset, fontsize=8)
+ax.set_xlabel("q(z = 1)"); ax.set_ylabel("nats"); ax.set_ylim(-1.8, 0.1)
+ax.set_title("Reconstruction pulls q towards z = 1, the prior pulls it back to 0.5")
+ax.legend(fontsize=8, loc="lower right"); plt.show()
+print(f"slope of the reconstruction line: log(0.8 / 0.2) = {np.log(lik[0] / lik[1]):.4f};  "
+      f"slope of KL(q || prior) at the posterior: log(q / (1 - q)) = {np.log(posterior[0] / posterior[1]):.4f}")
+""")
+
+nb.md(r"""
+**Notice that** the reconstruction term is a straight line that would push $q$ all the way to $z = 1$, while
+the KL penalty (drawn with a minus sign) is an arch that reaches zero only at the prior $q = 0.5$. Their sum
+peaks exactly at the posterior $q = 0.8$, where the line's slope $\log(0.8/0.2) = 1.386$ equals the slope of
+the KL cost; moving on to $q = 0.95$ gains $0.21$ nats of reconstruction but pays $0.30$ nats of KL.
 """)
 
 # ---------------------------------------------------------------- 7. maximum entropy
@@ -594,9 +783,9 @@ print(f"ratio p(k+1)/p(k) = e^lambda = {np.exp(lam45):.4f} for every k;  entropy
 
 w = 0.27
 for i, (name, pa) in enumerate(alternatives.items()):
-    plt.bar(faces + (i - 1) * w, pa, width=w, label=name)
+    plt.bar(faces + (i - 1) * w, pa, width=w, label=f"{name}   (H = {entropy_bits(pa):.3f} bits)")
 plt.xlabel("face k"); plt.ylabel("p(k)"); plt.title("Three PMFs with mean 4.5 — the max-ent one assumes least")
-plt.legend(fontsize=8); plt.show()
+plt.ylim(0, 0.65); plt.legend(fontsize=8); plt.show()
 """)
 
 nb.md(r"""
@@ -653,14 +842,19 @@ X, y = iris.data, iris.target
 print(f"iris: H(species) = {entropy_of_labels(y):.4f} bits (three balanced classes = log2 3)")
 
 best = []
-plt.figure(figsize=(8, 4))
+plt.figure(figsize=(8, 4.2))
 for j, fname in enumerate(iris.feature_names):
     vals = np.unique(X[:, j]); thresholds = (vals[:-1] + vals[1:]) / 2
     gains = np.array([information_gain(X[:, j] <= t, y) for t in thresholds])
     k = int(np.argmax(gains)); best.append((gains[k], j, thresholds[k]))
-    plt.plot(thresholds, gains, label=fname)
+    line, = plt.plot(thresholds, gains, label=fname)
+    plt.plot(thresholds[k], gains[k], "o", color=line.get_color())          # best threshold of this feature
+plt.axhline(np.log2(3) - 2/3, color="k", ls=":", lw=1, label="log2 3 - 2/3 = 0.918 bits (setosa split off)")
+plt.annotate("petal width <= 0.80", (0.80, np.log2(3) - 2/3), textcoords="offset points", xytext=(-6, 9), fontsize=8)
+plt.annotate("petal length <= 2.45", (2.45, np.log2(3) - 2/3), textcoords="offset points", xytext=(-6, 22), fontsize=8)
+plt.ylim(0, 1.15)
 plt.xlabel("threshold t  (split: feature <= t)"); plt.ylabel("information gain (bits)")
-plt.title("Information gain of every candidate root split on iris"); plt.legend(); plt.show()
+plt.title("Information gain of every candidate root split on iris"); plt.legend(fontsize=8, loc="upper right"); plt.show()
 
 for g, j, t in sorted(best, reverse=True):
     print(f"  best split on {iris.feature_names[j]:18s}: <= {t:.2f}   gain {g:.4f} bits")
@@ -676,8 +870,9 @@ Low oxygen saturation beats fever by a factor of five, and both criteria agree. 
 has the largest gain of all — one bit, the whole entropy — because it memorises each patient; its gain ratio
 exposes the trick. On iris, two splits tie at $0.918$ bits (petal width $\le 0.8$ and petal length $\le 2.45$):
 each isolates all 50 setosa flowers perfectly, leaving a 50/50 node with one bit of entropy, so the gain is
-$\log_2 3 - \tfrac23 \cdot 1 = 0.918$. scikit-learn picks one of the two tied splits; which one depends on the
-order in which it evaluates features.
+$\log_2 3 - \tfrac23 \cdot 1 = 0.918$, the dotted line that both labelled dots touch.
+scikit-learn picks one of the two tied splits; which one depends on the random order in which it visits the
+features, fixed by `random_state`.
 
 **Try it yourself:** pass `gini_of_labels` as the impurity in the iris scan — does the ranking of the four
 features change?
@@ -704,6 +899,7 @@ def perplexity_from_probs(probs):
     return float(np.exp(-np.mean(np.log(probs))))
 
 z = np.array([2.0, 1.0, 0.0, -1.0])
+V = len(z)                                    # vocabulary size
 p1 = softmax_T(z)
 print(f"logits {z} -> softmax {np.round(p1, 4)};  H = {entropy_bits(p1):.4f} bits = {entropy_bits(p1) * LN2:.4f} nats;  perplexity 2^H = {2**entropy_bits(p1):.4f}")
 print(f"if the true next token is #2 (p = {p1[1]:.4f}): loss = {-np.log(p1[1]):.4f} nats = {-np.log2(p1[1]):.4f} bits")
@@ -712,16 +908,24 @@ print(f"\n{'T':>6s} {'p(T)':>36s} {'H bits':>8s} {'PPL':>7s}")
 for T in (0.25, 0.5, 1, 2, 5, 100):
     pT = softmax_T(z, T)
     print(f"{T:6.2f} {str(np.round(pT, 4)):>36s} {entropy_bits(pT):8.4f} {2**entropy_bits(pT):7.3f}")
-print(f"limits: T -> 0 gives H = 0 (greedy), T -> inf gives H = log2 V = {np.log2(4):.1f} bits, PPL = V = 4")
+print(f"limits: T -> 0 gives H = 0 (greedy), T -> inf gives H = log2 V = {np.log2(V):.2f} bits, PPL = V = {V}")
 
 Ts = np.logspace(-1, 1.5, 200)
 Hs = np.array([entropy_bits(softmax_T(z, T)) for T in Ts])
+T_marks = np.array([0.25, 0.5, 1, 2, 5])
+H_marks = np.array([entropy_bits(softmax_T(z, T)) for T in T_marks])
 fig, ax1 = plt.subplots()
-ax1.semilogx(Ts, Hs, label="entropy (bits)"); ax1.set_xlabel("temperature T (log scale)"); ax1.set_ylabel("entropy of softmax(z / T)  (bits)")
-ax1.axhline(np.log2(4), color="k", ls="--", lw=1, label="log2 V = 2 bits (uniform)")
-ax2 = ax1.twinx(); ax2.semilogx(Ts, 2**Hs, color="C3", label="perplexity 2^H"); ax2.set_ylabel("perplexity")
+ax1.semilogx(Ts, Hs, label="entropy of softmax(z / T)")
+ax1.axhline(np.log2(V), color="k", ls="--", lw=1, label=f"log2 V = {np.log2(V):.2f} bits (uniform)")
+ax1.plot(T_marks, H_marks, "o", color="C3", label="temperatures of the table")
+for T, h in zip(T_marks, H_marks):
+    ax1.annotate(f"T = {T:g}: {h:.2f} bits", (T, h), textcoords="offset points", xytext=(6, -10), fontsize=8)
+ax1.set_xlabel("temperature T (log scale)"); ax1.set_ylabel("entropy (bits)")
+# perplexity is 2^H, the same curve read on a different scale: a secondary axis, not a second curve
+sec = ax1.secondary_yaxis("right", functions=(lambda h: 2**h, lambda P: np.log2(np.clip(P, 1e-12, None))))
+sec.set_ylabel("perplexity 2^H (same curve)")
 ax1.set_title("Temperature controls the entropy of the sampling distribution")
-ax1.legend(loc="upper left", fontsize=8); ax2.legend(loc="lower right", fontsize=8); plt.show()
+ax1.legend(loc="lower right", fontsize=8); plt.show()
 """)
 
 nb.code(r"""
@@ -754,14 +958,51 @@ print(f"\nscipy.special.softmax(z / 2) agrees with softmax_T(z, 2): {np.allclose
 """)
 
 nb.md(r"""
-Lowering $T$ sharpens *every* token's probability uniformly; top-$k$ and top-$p$ instead cut the tail and
-leave the head's proportions intact — a different way to lower entropy, aimed at the region where a model's
-small probabilities are least trustworthy. The perplexity of a sequence is the inverse geometric mean of the
-probabilities the model gave to what actually happened; a single near-zero probability dominates it, which
-is why one confidently wrong prediction can ruin an evaluation.
+Lowering $T$ multiplies *every* log-ratio between two tokens by the same factor $1/T$; top-$k$ and top-$p$
+instead cut the tail and leave the head's proportions intact — a different way to lower entropy, aimed at
+the region where a model's small probabilities are least trustworthy. The perplexity of a sequence is the
+inverse geometric mean of the probabilities the model gave to what actually happened; a single near-zero
+probability dominates it, which is why one confidently wrong prediction can ruin an evaluation.
 
 **Try it yourself:** append a fifth logit of $-6$ to `z` — the entropy at $T = 1$ barely moves, but the
 $T \to \infty$ limit rises to $\log_2 5$. What does that say about rare tokens and high temperatures?
+
+The next plot puts the five reshaped distributions side by side, and then on a log scale where the
+difference between rescaling and truncating becomes a difference between lines and points.
+""")
+
+nb.code(r"""
+# Temperature rescales every log-ratio; truncation removes the tail and keeps the surviving ratios
+variants = [("T = 1 (model)", p1, "C0", "o-"), ("T = 0.5", softmax_T(z, 0.5), "C1", "o-"),
+            ("T = 2", softmax_T(z, 2), "C2", "o-"), ("top-k, k = 2", top_k(p1, 2), "C3", "s"),
+            ("top-p, p = 0.9", top_p(p1, 0.9), "C4", "^")]
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4))
+width = 0.16
+for i, (name, pp, colour, _) in enumerate(variants):
+    ax1.bar(np.arange(len(z)) + (i - 2) * width, pp, width=width, color=colour, label=f"{name}: H = {entropy_bits(pp):.2f} bits")
+ax1.set_xticks(range(len(z)), [f"token {k + 1}\nlogit {z[k]:+.0f}" for k in range(len(z))])
+ax1.set_xlabel("token (ordered by logit)"); ax1.set_ylabel("probability"); ax1.legend(fontsize=8)
+ax1.set_title(f"Five ways to reshape softmax({', '.join(f'{v:g}' for v in z)})")
+for name, pp, colour, style in variants:
+    keep = pp > 0                                 # truncated tokens have probability 0: no log-ratio to draw
+    filled = style == "o-"
+    ax2.plot(z[keep], np.log2(pp[keep] / pp[0]), style, color=colour, ms=5 if filled else 9,
+             mfc=colour if filled else "none", mew=1.5, label=name)
+ax2.set_xlabel("logit z_k"); ax2.set_ylabel("log2 p(k) / p(token 1)  (bits)")
+ax2.set_title("Log-ratios to the top token: slope 1 / (T ln 2)"); ax2.legend(fontsize=8, loc="lower right")
+plt.tight_layout(); plt.show()
+for name, pp, _, _ in variants:
+    print(f"{name:15s} log2 p(k) / p(1) = {np.round(np.log2(pp[pp > 0] / pp[0]), 2)}")
+""")
+
+nb.md(r"""
+**Notice that** in the right panel the top-$k$ and top-$p$ points lie exactly on the $T = 1$ line: truncation
+deletes the tail but keeps every surviving log-ratio, whereas temperature tilts the whole line ($T = 0.5$
+doubles every log-ratio, so token 4 falls from $4.33$ to $8.66$ bits below token 1, and $T = 2$ halves it).
+Lowering $T$ and truncating both reduce the entropy from $1.37$ bits, but in different ways: a low
+temperature shrinks every lower token's share, the lowest ones most ($0.66$ bits at $T = 0.5$), while
+truncation deletes some tokens outright and leaves the rest in their old proportions ($0.84$ bits for
+top-$k$, $1.20$ for top-$p$).
 """)
 
 # ---------------------------------------------------------------- 10. channel capacity
@@ -769,8 +1010,9 @@ nb.md(r"""
 ## 10. Channel capacity: the binary symmetric channel
 
 A channel flips each bit with probability $p$. Its capacity is $C = 1 - H_b(p)$ bits per use: below that rate
-reliable communication is possible with long codes, above it impossible. We plot the capacity and simulate
-repetition codes, which buy reliability only by throwing away rate.
+reliable communication is possible with long codes, above it impossible. We plot the capacity, simulate
+repetition codes, which buy reliability only by throwing away rate, and then place them on the rate–error
+plane next to Shannon's limit.
 """)
 
 nb.code(r"""
@@ -800,17 +1042,63 @@ block_hamming = 1 - ((1 - p_ham)**7 + 7 * p_ham * (1 - p_ham)**6)
 print(f"\nat p = {p_ham}: capacity {bsc_capacity(p_ham):.4f};  Hamming(7,4) rate 4/7 = {4/7:.3f}, block error {block_hamming:.4f} vs {block_raw:.4f} for 4 raw bits")
 
 ps = np.linspace(0, 1, 401)
-plt.plot(ps, [bsc_capacity(p) for p in ps])
-plt.xlabel("flip probability p"); plt.ylabel("capacity  1 - H_b(p)  (bits per use)")
-plt.title("Capacity of the binary symmetric channel"); plt.show()
+plt.plot(ps, [bsc_capacity(p) for p in ps], label="capacity C = 1 - H_b(p)")
+plt.plot(ps, [binary_entropy(p) for p in ps], color="0.6", ls="--", label="binary entropy H_b(p)")
+for pp, offset in ((0.01, (8, 4)), (0.1, (14, 2)), (0.2, (8, 4))):   # flip probabilities above and in the guide's Self-assessment 10
+    plt.plot(pp, bsc_capacity(pp), "o", color="C3")
+    plt.annotate(f"p = {pp}: C = {bsc_capacity(pp):.3f}", (pp, bsc_capacity(pp)), textcoords="offset points",
+                 xytext=offset, fontsize=8)
+plt.xlabel("flip probability p"); plt.ylabel("bits per channel use")
+plt.title("Capacity of the binary symmetric channel")
+plt.legend(fontsize=8, loc="center", bbox_to_anchor=(0.66, 0.5)); plt.show()
 """)
 
 nb.md(r"""
-The capacity curve is the mirror image of the binary entropy: a channel that flips half the bits carries
+The capacity curve is the binary entropy turned upside down: a channel that flips half the bits carries
 nothing, and a channel that flips *all* of them is perfect (just invert the output). Repetition codes
-reduce the error from $0.1$ to $0.0086$ at the price of one fifth of the rate, while capacity says rates up
-to $0.53$ are achievable with vanishing error. The codes that approach it — Hamming, then LDPC and polar codes
-— spend their redundancy on *structure* rather than copies.
+reduce the error from $0.1$ to $0.0086$ by cutting the rate to one fifth, while capacity says rates up to
+$0.53$ are achievable with vanishing error. Codes with *structure* get more out of each redundant bit:
+Hamming$(7,4)$ adds three parity bits to every four data bits and corrects any single flip (at $p = 0.01$ the
+block error falls from $0.039$ to $0.0020$), and the LDPC and polar codes used in Wi-Fi and 5G come within a
+fraction of a decibel of capacity.
+""")
+
+nb.code(r"""
+# The rate-error plane: what repetition achieves, and what Shannon says long codes can achieve
+rs = np.arange(1, 26, 2)
+rates = 1 / rs
+errs = np.array([repetition_error_exact(p_flip, r) for r in rs])     # exact binomial sums, no simulation
+C_bsc = bsc_capacity(p_flip)
+# Shannon's limit: a bit error rate p_b is reachable at any rate R < C / (1 - H_b(p_b))
+p_b = np.logspace(-9, np.log10(0.3), 300)
+R_limit = C_bsc / (1 - np.array([binary_entropy(b) for b in p_b]))
+
+fig, ax = plt.subplots(figsize=(7.5, 4.3))
+ax.fill_betweenx(p_b, 0, R_limit, color="C2", alpha=0.15, label="reachable with long codes (Shannon)")
+ax.semilogy(R_limit, p_b, color="C2", lw=2, label="limit  R = C / (1 - H_b(p_b))")
+ax.semilogy(rates, errs, "o-", color="C0", label="repetition codes r = 1, 3, ..., 25")
+for r, R, e in zip(rs, rates, errs):
+    if r in (1, 3, 5, 9, 25):
+        ax.annotate(f"r = {r}", (R, e), textcoords="offset points", xytext=(6, 3), fontsize=8)
+ax.axvline(C_bsc, color="k", ls="--", lw=1, label=f"capacity C = {C_bsc:.3f}")
+ax.set_xlim(0, 1.12); ax.set_ylim(1e-9, 0.3)
+ax.set_xlabel("rate R (data bits per channel use)"); ax.set_ylabel("bit error probability (log scale)")
+ax.set_title(f"Flip probability {p_flip}: repetition codes vs the Shannon limit")
+ax.legend(fontsize=8, loc="lower right"); plt.show()
+print("repetition codes:", ", ".join(f"r = {r}: rate {1 / r:.3f}, error {repetition_error_exact(p_flip, r):.1e}" for r in (3, 5, 9, 25)))
+print(f"rate 1/3 < C = {C_bsc:.3f}: long codes can push the error below any target; triple repetition stops at {errs[1]:.3f}")
+""")
+
+nb.md(r"""
+**Notice that** the repetition codes buy reliability only by sliding towards rate 0 (25 copies reach a bit
+error of $1.6 \times 10^{-7}$ at rate $0.04$), while Shannon's limit is an almost vertical wall at
+$C = 0.531$. The green curve is that limit when a residual bit error $p_b$ is tolerated: each data bit then
+needs only $1 - H_b(p_b)$ bits of reliable information, so rates up to $C/(1 - H_b(p_b))$ are reachable —
+$0.578$ at $p_b = 0.01$, $0.537$ at $10^{-3}$ and $0.531$ to three decimals at $10^{-6}$, which is why the wall
+is almost vertical. Every point in the shaded region, for instance rate $1/3$ with an error far below triple
+repetition's $0.028$, is reachable by long codes with structure, while no code of any length reaches a point
+to the right of the green curve. Sending raw bits ($r = 1$) sits exactly on that curve: if a bit error of
+$0.1$ is acceptable, no code beats sending the bits unprotected.
 """)
 
 nb.md(r"""
@@ -820,11 +1108,11 @@ nb.md(r"""
 - Entropy is expected surprise: maximal for uniform distributions, zero for certainty; $H(X, Y) = H(X) + H(Y \mid X)$; differential entropy is only meaningful in differences.
 - Huffman codes come within one bit of the entropy, arithmetic coding within two bits for a whole sequence — a model's log-loss *is* a compression rate.
 - Cross-entropy $= H(p) + D_{\mathrm{KL}}(p \,\|\, q)$; KL is non-negative, asymmetric and infinite for impossible events; forward KL covers modes, reverse KL seeks one.
-- Mutual information detects any dependence, is estimated with an upward bias from binned data, and should be compared with a shuffle null.
-- Jensen's inequality gives the ELBO, whose gap is exactly the KL divergence to the true posterior.
+- Mutual information detects any dependence; from binned data it is estimated with two opposite biases (finite samples push it up, so compare with a shuffle null; coarse bins pull it down), and $k$-NN estimators avoid choosing bins.
+- Jensen's inequality gives the ELBO, whose gap is exactly the KL divergence to the true posterior; its reconstruction and KL-to-prior terms balance at the posterior.
 - Maximum entropy under moment constraints yields exponential families; the softmax is the max-ent distribution with a fixed expected score, and temperature moves along that family.
 - Information gain is mutual information between label and split; the gain ratio guards against many-valued features.
-- Perplexity $= e^{\text{loss}}$ is an effective branching factor; temperature, top-$k$ and top-$p$ reshape the entropy of the sampling distribution.
+- Perplexity $= e^{\text{loss}}$ is an effective branching factor; temperature rescales every log-ratio by $1/T$, while top-$k$ and top-$p$ delete the tail and keep the surviving ratios — both reshape the entropy of the sampling distribution.
 - Channel capacity $1 - H_b(p)$ bounds reliable communication; codes approach it with structure, not repetition.
 
 **Next:** open `exercises.ipynb` and work through the self-checked problems; the solutions notebook has reference implementations.
@@ -860,7 +1148,7 @@ def run(solution_src: str, extra_src: str = "") -> dict:
 ex = ExerciseSet(
     "Module 14 — Exercises",
     intro_md=r"""
-These exercises follow the order of the concept guide: entropy, cross-entropy and KL, joint and conditional
+These exercises roughly follow the concept guide: entropy, cross-entropy and KL, joint and conditional
 entropy, Huffman coding, KL between Gaussians, information gain, perplexity and temperature, two conceptual
 questions, the ELBO, and finally a mini-project that builds a character-level language model and measures it
 in bits. Unless an exercise says otherwise, work in **bits** (base-2 logarithms). Several checks compare your
@@ -1326,9 +1614,11 @@ The closed form comes from writing $\log\frac{p_1(x)}{p_2(x)} = \log\frac{\sigma
 \frac{(x - \mu_1)^2}{2\sigma_1^2} + \frac{(x - \mu_2)^2}{2\sigma_2^2}$ and taking the expectation under $p_1$:
 $\mathbb{E}[(x - \mu_1)^2] = \sigma_1^2$ and $\mathbb{E}[(x - \mu_2)^2] = \sigma_1^2 + (\mu_1 - \mu_2)^2$. The
 Monte Carlo version is the definition $D_{\mathrm{KL}} = \mathbb{E}_{p_1}[\log p_1 - \log p_2]$ with the
-expectation replaced by a sample mean; its standard error with $200{,}000$ samples is about $0.002$, well
-inside the tolerance. Two classic mistakes: sampling from $p_2$ instead of $p_1$ (that estimates the reverse
-KL, which here is $1.307$ rather than $0.443$), and forgetting the $-\tfrac12$.
+expectation replaced by a sample mean; its standard error with $200{,}000$ samples is about $0.0013$ (the
+per-sample log-ratio $\log 2 + \tfrac18 - \tfrac38 x^2 - \tfrac14 x$ has standard deviation
+$\sqrt{22/64} \approx 0.59$), well inside the tolerance. Two classic mistakes: sampling from $p_2$ instead
+of $p_1$ (averaging $\log p_1 - \log p_2$ over samples from $p_2$ estimates *minus* the reverse KL, $-1.307$,
+instead of $0.443$), and forgetting the $-\tfrac12$.
 """,
 )
 
@@ -1576,10 +1866,11 @@ what that implies for the width of its approximate posteriors.
 $H(p, q) = H(p) + D_{\mathrm{KL}}(p \,\|\, q)$ with $H(p)$ fixed, so maximising likelihood minimises the
 **forward** KL $D_{\mathrm{KL}}(p \,\|\, q)$. (b) Forward KL weights $\log(p/q)$ by $p$: wherever the data
 have density, $q$ must too, or the integrand explodes. The maximum-likelihood Gaussian therefore matches the
-mean and variance of the whole data set — one broad bump centred between the modes, mode-*covering*, with most
-of its mass where there are no data. Reverse KL weights $\log(q/p)$ by $q$: $q$ is penalised only where it puts
-mass and $p$ is small, so it shrinks onto one mode and ignores the other, mode-*seeking*; which mode it picks
-depends on the initialisation. (c) Variational inference maximises the ELBO, whose gap to $\log p(x)$ is
+mean and variance of the whole data set — one broad bump centred between the modes, mode-*covering*, with its
+peak in the gap where there are almost no data (for the lesson's humps at $\pm 3$, over a third of its mass
+lies in $|x| < 1.5$, where $p$ has $6.7\%$). Reverse KL weights
+$\log(q/p)$ by $q$: $q$ is penalised only where it puts mass and $p$ is small, so it shrinks onto one mode
+and ignores the other, mode-*seeking*; which mode it picks depends on the initialisation. (c) Variational inference maximises the ELBO, whose gap to $\log p(x)$ is
 $D_{\mathrm{KL}}(q(z) \,\|\, p(z \mid x))$ — a **reverse** KL with $q$ as the first argument. Consequently
 variational posteriors tend to be too narrow and to miss secondary modes, and uncertainty estimates derived from
 them are over-confident. Expectation propagation and importance-weighted bounds exist partly to counter this.
@@ -1599,8 +1890,9 @@ can.
     answer_md=r"""
 First, the estimate is dominated by bias. With $N = 400$ samples spread over $400$ cells, the plug-in
 mutual information is positive even for *independent* features; the first-order (Miller–Madow) bias is about
-$(B_x - 1)(B_y - 1)/(2N\ln 2) = 19 \times 19 / (800 \times 0.693) \approx 0.65$ bits, and the true bias at one
-sample per cell is larger still. Most of the $0.9$ bits is noise. A shuffle null — permute one feature,
+$(B_x - 1)(B_y - 1)/(2N\ln 2) = 19 \times 19 / (800 \times 0.693) \approx 0.65$ bits, and a simulation with
+independent Gaussian features gives about $0.5$ bits with equal-width bins (many cells stay empty) and about
+$0.8$ bits with equal-frequency bins. Most of the $0.9$ bits is noise. A shuffle null — permute one feature,
 recompute, repeat a few hundred times — would show the independence distribution, and the observed value
 should be judged against it. Second, the scale is missing: $0.9$ bits means something very different if the
 features' own entropies are $1$ bit or $4.3$ bits (the maximum for 20 bins), so report $I / \min(H_X, H_Y)$ or
@@ -1801,18 +2093,30 @@ results = {
 print(f"\nheld-out cross-entropy (alpha = {alpha}):")
 for name, ce in results.items():
     print(f"  {name:8s} {ce:.4f} bits/char   perplexity {2**ce:6.2f}   compression vs 8-bit ASCII: {100 * ce / 8:.1f}%")
-print(f"\ntraining-set cross-entropy (optimistic): unigram {cross_entropy_unigram(lp1, train):.4f}, bigram {cross_entropy_bigram(lp2, lp1, train):.4f} bits/char")
+print(f"\ntraining-set cross-entropy: bigram {cross_entropy_bigram(lp2, lp1, train):.4f} bits/char"
+      f" (optimistic: below its held-out {results['bigram']:.4f});"
+      f"  unigram {cross_entropy_unigram(lp1, train):.4f} (no gap: held-out {results['unigram']:.4f})")
 
 # --- smoothing sweep --------------------------------------------------------------------------
 alphas = [0.01, 0.03, 0.1, 0.3, 1.0, 3.0]
 ce_bi = [cross_entropy_bigram(bigram_logprobs(train, a), unigram_logprobs(train, a), heldout) for a in alphas]
 ce_uni = [cross_entropy_unigram(unigram_logprobs(train, a), heldout) for a in alphas]
-plt.semilogx(alphas, ce_bi, "o-", label="bigram (held-out)")
-plt.semilogx(alphas, ce_uni, "s-", label="unigram (held-out)")
-plt.axhline(np.log2(V), color="k", ls="--", label="uniform log2 27")
-plt.xlabel("smoothing pseudo-count alpha"); plt.ylabel("cross-entropy (bits/char)")
-plt.title("Held-out cross-entropy of character models"); plt.legend(); plt.show()
 best_a = alphas[int(np.argmin(ce_bi))]
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 3.8))
+ax1.semilogx(alphas, ce_bi, "o-", label="bigram (held-out)")
+ax1.semilogx(alphas, ce_uni, "s-", label="unigram (held-out)")
+ax1.axhline(np.log2(V), color="k", ls="--", label="uniform log2 27")
+ax1.plot(best_a, min(ce_bi), "*", ms=14, color="C0", label=f"best alpha = {best_a}")
+ax1.set_ylim(3.0, 5.0)
+ax1.set_xlabel("smoothing pseudo-count alpha"); ax1.set_ylabel("cross-entropy (bits/char)")
+ax1.set_title("Held-out cross-entropy of character models")
+ax1.legend(fontsize=8, ncol=2, loc="center", bbox_to_anchor=(0.5, 0.7))     # in the gap between unigram and uniform
+ax2.semilogx(alphas, ce_bi, "o-", label="bigram (held-out)")
+ax2.plot(best_a, min(ce_bi), "*", ms=14, color="C0", label=f"best alpha = {best_a}")
+ax2.set_ylim(3.15, 3.5)
+ax2.set_xlabel("smoothing pseudo-count alpha"); ax2.set_ylabel("cross-entropy (bits/char)")
+ax2.set_title("Zoom on the bigram model: a U-shape"); ax2.legend(fontsize=8, loc="upper center")
+plt.tight_layout(); plt.show()
 print(f"best alpha for the bigram model on held-out text: {best_a}  ({min(ce_bi):.4f} bits/char)")
 
 # --- what the models know: most surprising held-out characters, and a sample --------------------
@@ -1857,8 +2161,8 @@ with the first character of a text scored by the unigram model.
   infinite cross-entropy on unseen pairs — you should be able to say which pairs).
 * Cross-entropy is a mean of $-\log_2 p$ over held-out characters (bits/char) and perplexity is $2^{\text{CE}}$;
   the uniform model gives exactly $\log_2 27 = 4.755$ bits and perplexity 27.
-* The bigram model beats the unigram model, which beats uniform, on held-out text; training cross-entropy is
-  lower than held-out cross-entropy and you explain why (the model has seen those exact pairs).
+* The bigram model beats the unigram model, which beats uniform, on held-out text; the bigram model's training
+  cross-entropy is lower than its held-out cross-entropy and you explain why (the model has seen those exact pairs).
 * The $\alpha$ sweep shows a U-shape for the bigram model (too little smoothing over-trusts rare pairs, too much
   drags every conditional towards uniform) and you report the best value.
 * The figure has a title, axis labels and a legend.
@@ -1870,13 +2174,20 @@ reference implementation gets about $4.0$ bits/char for the unigram model and ab
 bigram model on the held-out text, against $4.755$ for uniform — the bigram model "compresses" the text to
 about 40% of 8-bit ASCII, the unigram model to about 50%. The training cross-entropy of the bigram model is
 lower (about $3.16$ bits) because it has seen exactly those pairs; the gap is overfitting measured in bits.
-The $\alpha$ sweep is U-shaped for the bigram model: with $\alpha = 0.01$ unseen pairs cost many bits each,
-with $\alpha = 3$ every conditional is pulled towards uniform; the minimum is near $\alpha \approx 0.1$ for a
-training text this small. The most surprising held-out pairs are ones the training text never contained.
-Sampling from the bigram model produces pronounceable nonsense with English-looking fragments ("the",
-"ing") — the model knows which letter tends to follow which, nothing more. Shannon's estimate of about 1 bit
-per character for English with long context shows how far a bigram model is from what spelling, grammar and
-meaning allow.
+The unigram model shows no gap ($4.033$ bits on the training text against $4.031$ held-out): 27 frequencies
+estimated from 2,700 characters barely overfit, and the held-out passage happens to use slightly commoner
+letters. The $\alpha$ sweep is U-shaped for the bigram model (the zoomed panel makes it visible): with
+$\alpha = 0.01$ unseen pairs cost many bits each, with $\alpha = 3$ every conditional is pulled towards
+uniform; the minimum is near $\alpha \approx 0.1$ for a training text this small. The most surprising
+held-out pairs are ones the training text never or almost never contained: "ty", "su" and "rt" never occur
+in it, "ew" once and " v" twice, each after a character that occurs 150 to 500 times. Sampling from the bigram
+model produces pronounceable nonsense with English-looking fragments ("the", "ing") — the model knows which
+letter tends to follow which, nothing more — interrupted by letter salad such as "wjypqf": one draw from the
+smoothing mass lands on a rare letter, and after a rare letter most of the probability goes, spread evenly,
+to letters never seen after it (90% after "j", 74% after "q", all of it after "x" and "z", which never occur
+in the training text). The best $\alpha = 0.1$ shrinks that leakage, to 70% after "j" and 39% after "q".
+Shannon's estimate of about 1 bit per character for English with long context shows how far a bigram model
+is from what spelling, grammar and meaning allow.
 """,
     solution_code=PROJECT_CODE,
     starter=TEXT_DATA + r"""

@@ -1,7 +1,7 @@
 """Builder for Module 06 — Automatic Differentiation and Backpropagation.
 
 Generates lesson.ipynb, exercises.ipynb and solutions.ipynb into the module folder.
-Run from the repository root:  python3 _authoring/builders/build_06.py
+Run from the repository root:  python3 tools/builders/build_06.py
 """
 import math
 import pathlib

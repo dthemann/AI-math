@@ -5,7 +5,7 @@ build_09.py — generates lesson.ipynb, exercises.ipynb and solutions.ipynb for
 
 Run from the repository root:
 
-    python3 _authoring/builders/build_09.py
+    python3 tools/builders/build_09.py
     python3 tools/run_notebooks.py part-3-probability/09-multivariate-probability
 
 All hidden answers are computed here by *executing* the reference solutions and hashing
@@ -35,10 +35,13 @@ apart into marginals and conditionals, measure linear dependence with covariance
 watch correlation miss a perfectly deterministic relationship), build covariance matrices from scratch,
 sample a two-dimensional Gaussian with a hand-made Cholesky factor and draw its ellipses from the
 eigendecomposition of $\Sigma$, visualise Gaussian conditioning, verify the law of total variance,
-construct Simpson's paradox, and finish with the two famous applications of Gaussian conditioning:
-a Kalman filter and Gaussian-process regression.
+construct Simpson's paradox, build a Kalman filter and Gaussian-process regression (the two famous
+applications of Gaussian conditioning), and finish with a short look at copulas and mutual information.
 
-Everything is plain NumPy first; `scipy.stats` and scikit-learn appear only to confirm the hand computation.
+The core computations are written in plain NumPy. SciPy supplies the ready-made pieces (densities, CDFs and
+quantiles of standard distributions, Spearman's correlation, and the numerical integrals behind the exact copula
+tail curves), pandas holds and aggregates the Simpson's-paradox table, and `scipy.stats.multivariate_normal` and
+scikit-learn's `GaussianProcessRegressor` confirm the hand-computed Gaussian log-density and GP posterior.
 """)
 
 nb.code(r"""
@@ -545,7 +548,7 @@ for k in range(2):
     ax2.text(k, within[k] / 2, f"{within[k]:.1f}", ha="center", va="center", color="white", fontsize=9)
     ax2.text(k, within[k] + between[k] / 2, f"{between[k]:.1f}", ha="center", va="center", color="white", fontsize=9)
 ax2.axhline(Y.var(), color="k", ls=":", label=f"Var(Y) by simulation = {Y.var():.1f}")
-ax2.set_ylim(0, 38); ax2.set_ylabel("variance"); ax2.set_title("within + between = total", fontsize=10); ax2.legend(fontsize=7, loc="upper center", ncol=1)
+ax2.set_ylim(0, 38); ax2.set_ylabel("variance"); ax2.set_xlabel("source of the numbers"); ax2.set_title("within + between = total", fontsize=10); ax2.legend(fontsize=7, loc="upper center", ncol=1)
 plt.tight_layout(); plt.show()
 """)
 
@@ -791,7 +794,7 @@ post_lines = ax2.plot(xs, post_samples, lw=1, alpha=0.7); post_lines[0].set_labe
 ax2.plot(xs, post_mean, "r", lw=2, label="posterior mean")
 ax2.plot(xs, f_true(xs), "k--", lw=1, label="true function")
 ax2.plot(X_tr, y_tr, "ko", label="observations")
-ax2.set_title("posterior after conditioning on 6 points"); ax2.set_xlabel("x"); ax2.legend(fontsize=8)
+ax2.set_title("posterior after conditioning on 6 points"); ax2.set_xlabel("x"); ax2.set_ylabel("f(x)"); ax2.legend(fontsize=8)
 plt.tight_layout(); plt.show()
 
 for xq in (0.5, 1.25, 5.5):
@@ -1475,7 +1478,7 @@ an $O(d^2)$ triangular solve per point, it never forms the inverse (the factor $
 underflows the determinant — for $d = 1{,}000$ features with variances of $0.01$, $|\Sigma| = 10^{-2000}$ underflows to
 $0$ in `np.linalg.det`, while the sum of logs is harmless. The values $\log f(1, 1) = \log(e^{-1/2}/2\pi)$
 and $\Delta^2(1, -1) = 5$ are the guide's hand computation. `scipy.stats.multivariate_normal` does the same thing
-internally (via an eigendecomposition, so it also handles singular $\Sigma$).
+internally (via an eigendecomposition, so with `allow_singular=True` it also handles singular $\Sigma$).
 """,
 )
 

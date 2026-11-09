@@ -5,7 +5,7 @@ build_19.py — generates lesson.ipynb, exercises.ipynb and solutions.ipynb for
 
 Run from the repository root:
 
-    python3 _authoring/builders/build_19.py
+    python3 tools/builders/build_19.py
     python3 tools/run_notebooks.py part-6-deep-learning-and-modern-ai/19-markov-decision-processes-and-rl
 
 Everything is plain NumPy: the bandits, the gridworld environments, dynamic programming, TD

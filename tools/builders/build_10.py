@@ -210,6 +210,8 @@ realistic right-skewed model: median 150 ms, $\sigma = 0.6$ on the log scale) wi
 generator so the same sample can be reused in the bootstrap section. The KDE is
 $\hat f(x) = \frac{1}{nh}\sum_i K\!\big(\frac{x - x_i}{h}\big)$ with a Gaussian kernel and Silverman's
 bandwidth $h = 0.9\min(s, \text{IQR}/1.34)\,n^{-1/5}$; the ECDF is $\hat F_n(x) = \frac1n\sum_i \mathbf 1[x_i \le x]$.
+SciPy's `gaussian_kde` defaults to Scott's wider bandwidth $h = s\,n^{-1/5}$, so to check our formula we hand
+it the same $h$, as `bw_method` $= h/s$ (the factor by which SciPy multiplies $s$); the two curves then coincide.
 """)
 
 nb.code(r"""
@@ -226,7 +228,8 @@ grid = np.linspace(0, 600, 400)
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 3.6))
 ax1.hist(latency, bins=30, density=True, alpha=0.5, label="histogram (density=True)")
 ax1.plot(grid, kde(latency, grid), "C3", label="KDE from scratch")
-ax1.plot(grid, stats.gaussian_kde(latency)(grid), "k:", label="scipy gaussian_kde")
+h_silv = 0.9 * min(latency.std(ddof=1), np.subtract(*np.quantile(latency, [0.75, 0.25])) / 1.34) * n_lat ** (-1 / 5)
+ax1.plot(grid, stats.gaussian_kde(latency, bw_method=h_silv / latency.std(ddof=1))(grid), "k:", label="scipy gaussian_kde, same h")
 for q, c in [(0.5, "C2"), (0.95, "C1")]:
     ax1.axvline(np.quantile(latency, q), color=c, ls="--", label=f"{int(q*100)}th percentile = {np.quantile(latency, q):.0f} ms")
 ax1.set_xlabel("latency (ms)"); ax1.set_ylabel("density"); ax1.set_title("200 latencies: histogram and KDE"); ax1.legend(fontsize=7)
@@ -239,6 +242,7 @@ ax2.set_xlabel("latency (ms)"); ax2.set_ylabel("F(x)"); ax2.set_title("Empirical
 plt.tight_layout(); plt.show()
 
 print(f"mean {latency.mean():.1f}   median {np.median(latency):.1f}   p95 {np.quantile(latency, 0.95):.1f}   sd {latency.std(ddof=1):.1f}   (true median 150, true mean {150*np.exp(0.18):.1f}, true p95 {150*np.exp(0.6*stats.norm.ppf(0.95)):.1f})")
+print(f"bandwidth: Silverman h = {h_silv:.1f} ms (used above);  SciPy's default, Scott's s n^(-1/5) = {latency.std(ddof=1) * n_lat ** (-1 / 5):.1f} ms")
 """)
 
 nb.code(r"""
@@ -254,7 +258,7 @@ trims $\lfloor 0.1 \times 9 \rfloor = 0$ values per side, so at $n = 9$ it *is* 
 fast; the 20%-trimmed mean trims one value per side and survives exactly one corrupted point (breakdown
 point $1/9$ here and $\alpha$ in the limit). The median and the MAD survive four corrupted values out of nine and break at five —
 their breakdown point, $4/9$ here and 50% in the limit. The ECDF needs no bins or bandwidth and converges uniformly to the true CDF;
-the KDE depends on $h$ (set it to 5 or 60 in `kde` to see too spiky and too smooth), the histogram on
+the KDE depends on $h$ (set it to 5 or 60 in `kde` to see too spiky and too smooth; the dotted SciPy curve keeps Silverman's $h$, so it will then no longer match), the histogram on
 the bin edges.
 
 The table counts how many corrupted values each summary survives. The next picture shows what a single
@@ -303,8 +307,9 @@ nb.md(r"""
 For $n = 25$ observations we compare the sample mean and the sample median as estimators of the centre,
 for a Normal and for a (heavy-tailed) Laplace population, by drawing 20,000 samples of each. The guide
 predicts $\operatorname{Var}(\text{median}) / \operatorname{Var}(\bar X) \approx \pi/2 \approx 1.57$ for
-normal data and $1/2$ for Laplace data *in the limit* (at $n = 25$ expect about $2/3$: the median's
-variance approaches $b^2/n$ only slowly).
+normal data and $1/2$ for Laplace data *in the limit* (at $n = 25$ expect about $2/3$: with $b$ the Laplace
+scale, $b = 1$ here, $n$ times the median's variance approaches its limit $b^2$ only slowly and is still about
+1.34 at $n = 25$, against $n \operatorname{Var}(\bar X) = 2b^2 = 2$).
 """)
 
 nb.code(r"""
@@ -494,8 +499,10 @@ nb.md(r"""
 
 A 95% interval is a *procedure* that captures the parameter in 95% of repeated samples. We test three
 procedures on 10,000 samples of $n = 5$ from $\mathcal N(10, 2^2)$: the $z$-interval with $\sigma$ known,
-the $t$-interval with $s$ estimated, and the common mistake — a $z$-interval that plugs in $s$. The guide
-predicts the last one covers only $2\,F_{t_4}(1.96) - 1 \approx 88\%$ at $n = 5$.
+the $t$-interval with $s$ estimated, and the common mistake — a $z$-interval that plugs in $s$. With $s$ in
+place of $\sigma$ the pivot follows $t_{n-1}$ (Figure 5(c) of the guide), so $\pm 1.96$ captures only
+$2\,F_{t_{n-1}}(1.96) - 1$ of its probability, where $F_{t_{n-1}}$ is the CDF of $t_{n-1}$: 85.5% at the
+guide's $n = 4$ and about 88% at the $n = 5$ used here.
 """)
 
 nb.code(r"""
@@ -508,11 +515,11 @@ intervals = {
     "t, s estimated":        (xbar - t * s / np.sqrt(n),     xbar + t * s / np.sqrt(n)),
     "z with s  (too narrow)": (xbar - z * s / np.sqrt(n),     xbar + z * s / np.sqrt(n)),
 }
-print(f"n = {n}: z_0.975 = {z:.3f}, t_(4, 0.975) = {t:.3f}")
+print(f"n = {n}: z_0.975 = {z:.3f}, t_({n-1}, 0.975) = {t:.3f}")
 for name, (lo, hi) in intervals.items():
     covered = (lo <= mu) & (mu <= hi)
     print(f"{name:24s} coverage {covered.mean():.4f}   mean width {np.mean(hi - lo):.3f}")
-print(f"theory for 'z with s' at n = 5: 2 F_t4(1.96) - 1 = {2*stats.t.cdf(z, df=n-1) - 1:.4f}")
+print(f"theory for 'z with s' at n = {n}: 2 F_t{n-1}(1.96) - 1 = {2*stats.t.cdf(z, df=n-1) - 1:.4f}")
 
 lo, hi = intervals["t, s estimated"]; k = 100
 covered = (lo[:k] <= mu) & (mu <= hi[:k])
@@ -614,8 +621,10 @@ print(f"rule of three for 0/20: 3/n = {3/20:.3f}   Wilson upper limit z^2/(n+z^2
 nb.md(r"""
 For $p = 0.05$ the Wald interval's coverage oscillates far below 95% — at $n = 20$ it is 64%, and it
 does not settle near the nominal level until $n$ is around 1,000 — while Wilson stays close to 95%
-throughout. At $p = 0.5$ both are fine from $n \approx 50$ on (Wald stays above 92%, at most about 3 points below
-Wilson, and the gap closes as $n$ grows; below that it still dips to 88–93%): the Wald interval is not wrong, it is wrong *near the boundaries*. With $k = 0$ it has zero width, and for $2/150$ its lower limit is
+throughout. At $p = 0.5$ both are fine from $n \approx 50$ on (Wald stays above 92%, at most about 3.6 points below
+Wilson, and the gap closes as $n$ grows; below that, down to the plot's smallest $n = 10$, it dips further, as low as
+85% at $n = 12$, which the step of 5 skips, and smaller samples dip deeper still: 78% at $n = 6$, 75% at $n = 3$ and 50% at $n = 2$): the Wald
+interval is not wrong everywhere, only *near the boundaries* and at small $n$. With $k = 0$ it has zero width, and for $2/150$ its lower limit is
 negative; Wilson's never leaves $[0, 1]$. The hand-written Wilson formula matches `scipy.stats.binomtest`.
 """)
 

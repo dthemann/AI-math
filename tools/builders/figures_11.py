@@ -28,6 +28,7 @@ FIG_DIR = ROOT / "part-4-statistics/11-likelihood-and-bayesian-inference/figures
 WHITE_BOX = dict(boxstyle="round,pad=0.2", fc="white", ec="none", alpha=0.9)  # lifts text off lines and fills
 # Text colours: darker than the C1 / C2 / GREY fills and lines they label, so small text keeps its contrast
 GREY_TEXT, DARK_ORANGE, DARK_GREEN, DARK_BLUE, DARK_RED = "0.35", "#b35806", "#1e7b1e", "#17598a", "#b01e1e"
+DARK_PURPLE = "#5b3a8c"
 
 
 def check(value, guide, tol):
@@ -96,7 +97,9 @@ def fig_likelihood_two_readings():
     ax.pcolormesh(np.arange(-0.5, 11), np.linspace(-0.01, 1.01, 52), table, cmap="Blues", vmin=0, vmax=0.45,
                   shading="flat", edgecolors="face", linewidth=0.15)
     ax.add_patch(Rectangle((-0.5, 0.69), 11, 0.02, fill=False, ec="C1", lw=2, zorder=3))
-    ax.add_patch(Rectangle((6.5, -0.01), 1, 1.02, fill=False, ec="C0", lw=2, zorder=3))
+    # a white under-stroke keeps the blue outline visible where it meets mid-blue cells
+    ax.add_patch(Rectangle((6.5, -0.01), 1, 1.02, fill=False, ec="white", lw=4, zorder=3))
+    ax.add_patch(Rectangle((6.5, -0.01), 1, 1.02, fill=False, ec="C0", lw=2, zorder=3.1))
     ax.text(-0.2, 0.86, "fix $p = 0.7$, vary $k$:\na distribution", color=DARK_ORANGE, fontsize=9, ha="left", va="center")
     ax.text(10.42, 0.22, "fix $k = 7$,\nvary $p$:\nthe\nlikelihood", color=DARK_BLUE, fontsize=9, ha="right", va="center")
     ax.set_xlim(-0.5, 10.5); ax.set_ylim(-0.01, 1.01)
@@ -162,7 +165,7 @@ def fig_numerical_mle():
         return -np.sum(k * np.log(sigmoid(z)) + (20 - k) * np.log(sigmoid(-z)))
 
     a, b = optimize.minimize(nll, [0, 1], method="BFGS", options=dict(gtol=1e-7)).x
-    check(a, -2.84, 0.005); check(b, 1.245, 0.0005)
+    check(a, -2.836, 0.0005); check(b, 1.245, 0.0005)
     ec50 = check(np.exp(-a / b), 9.76, 0.005)
 
     # (c) separable data
@@ -206,7 +209,7 @@ def fig_numerical_mle():
     ax.set_xlim(0.5, 200); ax.set_ylim(0, 1.02)
     pointer(ax, (ec50, 0.5), (40, 0.25), f"EC$_{{50}}$ = $\\exp(-\\hat a/\\hat b)$\n= {ec50:.2f} mg", color=GREY_TEXT)
     ax.legend(loc="upper left")
-    ax.set_title("(b) Dose–response: a summit exists")
+    ax.set_title("(b) Dose–response: the MLE exists")
     ax.set_xlabel("dose (mg, log scale)"); ax.set_ylabel("fraction responding")
 
     ax = axes[2]
@@ -251,14 +254,14 @@ def fig_fisher_curvature():
     ax.axhline(level, color=GREY, ls=":", lw=1)
     ax.plot(p, drop(p, 7, 10), color="C0", lw=2, label="7 heads in 10")
     ax.plot(p, -0.5 * J10 * (p - 0.7)**2, color="C0", ls="--", lw=1.3, label="its parabola, curvature $J$ = 47.6")
-    ax.plot(p, drop(p, 700, 1000), color="C2", lw=2, label="700 heads in 1,000, curvature $J$ = 4762")
+    ax.plot(p, drop(p, 700, 1000), color="C2", lw=2, label="700 heads in 1,000, curvature $J$ = 4,762")
     interval_bar(ax, lo10, hi10, level, "C0", lw=2.5, capsize=0.14)
     interval_bar(ax, lo1000, hi1000, level, "C2", lw=4, capsize=0.2)
     ax.plot([ex_lo, ex_hi], [level, level], "o", mfc="white", mec="C0", mew=1.5, ms=6, zorder=5)
     ax.text(0.555, level + 0.17, f"drop of 1.96²/2 = {-level:.2f}", color=GREY_TEXT, fontsize=8.5, ha="center", va="center")
     ax.text(0.515, -3.0, f"$n$ = 10\nSE = {se10:.3f}\nWald [{lo10:.2f}, {hi10:.2f}]", color=DARK_BLUE, fontsize=8.5,
             ha="center", va="center")
-    ax.text(0.843, -3.0, f"$n$ = 1000\nSE = {se1000:.4f}\nWald [{lo1000:.3f}, {hi1000:.3f}]", color=DARK_GREEN,
+    ax.text(0.843, -3.0, f"$n$ = 1,000\nSE = {se1000:.4f}\nWald [{lo1000:.3f}, {hi1000:.3f}]", color=DARK_GREEN,
             fontsize=8.5, ha="center", va="center")
     ax.text(0.5, -4.25, f"open circles: the exact curve\ndrops {-level:.2f} at {ex_lo:.2f} and {ex_hi:.2f},\nnot symmetrically", color=DARK_BLUE,
             fontsize=8.5, ha="center", va="center")
@@ -325,8 +328,9 @@ def fig_losses_as_noise_models():
                                                               connectionstyle="arc3,rad=-0.15"))
     ax.annotate("", xy=(4, 4), xytext=(2, 2), arrowprops=dict(arrowstyle="-|>", color="C3", lw=1.2, shrinkA=4, shrinkB=4,
                                                               connectionstyle="arc3,rad=0.2"))
-    ax.text(0, 5.3, f"residual 2 → 4\nsquared loss 2 → 8\nSSE {sse:.2f} → {sse2:.2f} (×{sse2 / sse:.1f})", color=DARK_RED, fontsize=8.5,
-            ha="center", va="center")
+    # the plotted loss is eps^2/2, but SSE sums eps^2 itself; say both so the SSE arithmetic can be checked
+    ax.text(0, 5.3, f"residual 2 → 4\n$\\varepsilon^2/2$: 2 → 8 ($\\varepsilon^2$: 4 → 16)\nSSE {sse:.2f} → {sse2:.2f} (×{sse2 / sse:.1f})",
+            color=DARK_RED, fontsize=8.5, ha="center", va="center")
     ax.text(4.2, 0.05, f"absolute 2 → 4\nMAE {mae:.1f} → {mae2:.1f}\n(×{mae2 / mae:.1f})", color=DARK_RED, fontsize=8.5, ha="right",
             va="center")
     ax.set_xlim(-4, 4.25); ax.set_ylim(-1.0, 9)
@@ -471,10 +475,11 @@ def fig_conjugate_shrinkage():
     ax.axhline(0.7, color=GREY, ls=":", lw=1.2)
     mean_w = (2 + 0.7 * n) / (10 + n)
     mean_s = (20 + 0.7 * n) / (100 + n)
-    ax.plot(n, mean_w, color="C2", lw=2, label="prior Beta(2, 8): 10 pseudo-flips")
-    ax.plot(n, mean_s, color="C1", lw=2, ls="--", label="prior Beta(20, 80): 100 pseudo-flips")
+    # green = posterior under the prior of panel (a); blue (a colour panel (a) does not use) = under Beta(20, 80)
+    ax.plot(n, mean_w, color="C2", lw=2, label="under prior Beta(2, 8): 10 pseudo-flips")
+    ax.plot(n, mean_s, color="C0", lw=2, ls="--", label="under prior Beta(20, 80): 100 pseudo-flips")
     ax.plot([10, 100], [0.45, 72 / 110], "o", color="C2", ms=6.5, zorder=4)
-    ax.plot([100, 1000], [0.45, 72 / 110], "s", color="C1", ms=6, zorder=4, clip_on=False)
+    ax.plot([100, 1000], [0.45, 72 / 110], "s", color="C0", ms=6, zorder=4, clip_on=False)
     check((20 + 70) / 200, 0.45, 1e-12)
     check((20 + 700) / 1100, 72 / 110, 1e-12)
     ax.set_xscale("log")
@@ -483,8 +488,8 @@ def fig_conjugate_shrinkage():
     ax.text(1.15, 0.175, "prior mean 0.2", color=GREY_TEXT, fontsize=9, ha="left", va="center")
     pointer(ax, (10, 0.45), (3.0, 0.52), "$n$ = 10: 0.45\ndata weight 50%", color=DARK_GREEN)
     pointer(ax, (100, 72 / 110), (45, 0.765), "$n$ = 100: 0.6545, data weight 91%", color=DARK_GREEN)
-    pointer(ax, (100, 0.45), (235, 0.315), "$n$ = 100: the same 0.45;\nten times the prior needs\nten times the data", color=DARK_ORANGE)
-    pointer(ax, (1000, 72 / 110), (365, 0.44), "$n$ = 1,000:\nthe same 0.6545", color=DARK_ORANGE)
+    pointer(ax, (100, 0.45), (235, 0.315), "$n$ = 100: the same 0.45;\nten times the prior needs\nten times the data", color=DARK_BLUE)
+    pointer(ax, (1000, 72 / 110), (365, 0.44), "$n$ = 1,000:\nthe same 0.6545", color=DARK_BLUE)
     ax.legend(loc="lower right", fontsize=8.5)
     ax.set_title("(b) Shrinkage fades as $n$ grows ($k/n$ fixed at 0.7)")
     ax.set_xlabel("number of flips $n$ (log scale)"); ax.set_ylabel("posterior mean")
@@ -511,7 +516,7 @@ def fig_map_ridge():
     ax = axes[0]
     w = np.linspace(0, 1.5, 400)
     ax.plot(w, sse(w), color="C0", lw=2, label="data term $\\|y - wx\\|^2$")
-    ax.plot(w, 25 * w**2, color="C1", lw=1.8, ls="--", label="penalty $\\lambda w^2$, $\\lambda$ = 25")
+    ax.plot(w, 25 * w**2, color="C3", lw=1.8, ls="--", label="penalty $\\lambda w^2$, $\\lambda$ = 25")  # red dashed = lambda 25, as in (b)
     ax.plot(w, sse(w) + 25 * w**2, color="C2", lw=2, label="their sum: MAP objective, $\\lambda$ = 25")
     ax.plot([mle], [sse(mle)], "o", mfc="white", mec="C0", mew=1.6, ms=8, zorder=4, clip_on=False)
     ax.plot([map_tight], [sse(map_tight) + 25 * map_tight**2], "o", color="C2", ms=7, zorder=4)
@@ -575,12 +580,13 @@ def fig_predictive_and_occam():
 
     ax = axes[0]
     kk = np.arange(0, 26)
-    ax.bar(kk - 0.2, plug.pmf(kk), 0.4, color="#f2a6a6", edgecolor="C3", lw=0.5, label="plug-in Binomial")
+    # purple against green: still two different hues under red-green colour blindness, unlike red against green
+    ax.bar(kk - 0.2, plug.pmf(kk), 0.4, color="#c5b0d5", edgecolor="C4", lw=0.5, label="plug-in Binomial")
     ax.bar(kk + 0.2, pred.pmf(kk), 0.4, color="#a8dca8", edgecolor="C2", lw=0.5, hatch="///", label="Beta-Binomial")
     y1, y2 = 0.185, 0.17
-    interval_bar(ax, p_lo, p_hi, y1, "C3", lw=2.5, capsize=0.005)
+    interval_bar(ax, p_lo, p_hi, y1, "C4", lw=2.5, capsize=0.005)
     interval_bar(ax, b_lo, b_hi, y2, "C2", lw=2.5, capsize=0.005)
-    ax.text(p_hi + 0.5, y1, f"95%: {p_lo:.0f}–{p_hi:.0f}", color=DARK_RED, fontsize=8.5, ha="left", va="center")
+    ax.text(p_hi + 0.5, y1, f"95%: {p_lo:.0f}–{p_hi:.0f}", color=DARK_PURPLE, fontsize=8.5, ha="left", va="center")
     ax.text(b_hi + 0.5, y2, f"95%: {b_lo:.0f}–{b_hi:.0f}", color=DARK_GREEN, fontsize=8.5, ha="left", va="center")
     ax.text(25.5, 0.098, f"same mean {plug.mean():.2f}\nSD {plug.std():.2f} vs {pred.std():.2f}", fontsize=8.5, ha="right", va="center")
     ax.set_xlim(-1, 26); ax.set_ylim(0, 0.2)
@@ -592,9 +598,9 @@ def fig_predictive_and_occam():
     k10 = np.arange(11)
     ax.fill_between([-0.5, 2.5], [0.25, 0.25], color="C1", alpha=0.12, lw=0)
     ax.fill_between([7.5, 10.5], [0.25, 0.25], color="C1", alpha=0.12, lw=0)
-    ax.bar(k10, m1_10, 0.75, color="#a9cce3", edgecolor="C0", lw=0.8, label="$M_1$: fair coin")
+    m1_bars = ax.bar(k10, m1_10, 0.75, color="#a9cce3", edgecolor="C0", lw=0.8, label="$M_1$: fair coin")
     ax.bar([7], [m1_10[7]], 0.75, facecolor="#a9cce3", edgecolor="C3", lw=2.2, zorder=3)
-    ax.plot([-0.5, 10.5], [ev2_10, ev2_10], color="C1", lw=2, ls="--", label="$M_2$: uniform prior, 1/11")
+    m2_line, = ax.plot([-0.5, 10.5], [ev2_10, ev2_10], color="C1", lw=2, ls="--", zorder=4, label="$M_2$: uniform prior, 1/11")
     ax.text(1, 0.135, "$M_2$\nwins", color=DARK_ORANGE, fontsize=8.5, ha="center", va="center")
     ax.text(9, 0.135, "$M_2$\nwins", color=DARK_ORANGE, fontsize=8.5, ha="center", va="center")
     ax.annotate(f"$k$ = 7: 0.117 vs 0.091\nBF = {bf10:.2f} for the fair coin", (7, m1_10[7]), xytext=(6.8, 0.272), fontsize=8.5,
@@ -602,7 +608,7 @@ def fig_predictive_and_occam():
                 arrowprops=dict(arrowstyle="-|>", color="C3", lw=1, shrinkB=2, mutation_scale=10))
     ax.set_xlim(-0.5, 10.5); ax.set_ylim(0, 0.42)
     ax.set_xticks([0, 2, 4, 6, 7, 8, 10])
-    ax.legend(loc="upper center", fontsize=8)
+    ax.legend(handles=[m1_bars, m2_line], loc="upper center", fontsize=8)   # M1 above M2, the order of panel (c)
     ax.set_title("(b) 10 flips: each model sums to 1")
     ax.set_xlabel("number of heads $k$"); ax.set_ylabel("$p(k \\mid M)$")
 

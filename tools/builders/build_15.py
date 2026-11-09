@@ -32,11 +32,13 @@ nb = Notebook("Module 15 — Generalisation and Statistical Learning Theory")
 
 nb.md(r"""
 This notebook turns the ideas of the module into experiments you can edit and re-run: a
-memorising learner whose training error lies, the Hoeffding bound against the real tail of a
-test accuracy, the optimism of picking the best of many models, shattering pictures and the
-VC bound, the $1/n$ learning curve PAC theory predicts, margins and early stopping as capacity
+memorising learner whose training error lies, approximation and estimation error drawn as
+curves, the Hoeffding bound against the real tail of a test accuracy, the optimism of picking
+the best of many models, shattering pictures and the VC bound, the $1/n$ learning curve PAC
+theory predicts and what label noise changes about it, margins and early stopping as capacity
 control, double descent with random features, gradient descent finding the minimum-norm
-interpolator, learning curves with a fitted power law, covariate shift, and a leakage trap.
+interpolator, learning curves with a fitted power law, covariate shift with importance weights,
+and a leakage trap.
 
 Read the [concept guide](README.md) first, or keep it open alongside — every section here
 mirrors a numbered section there. Everything is built **from scratch in NumPy**; scikit-learn
@@ -150,19 +152,58 @@ print(f"{'degree':>6s} {'approximation':>14s} {'estimation':>11s} {'excess risk'
 for d, a, e in zip(degrees, approx, estim):
     print(f"{d:6d} {a:14.4f} {e:11.4f} {a + e:12.4f}")
 
-plt.semilogy(degrees, approx + 1e-6, "s-", label="approximation error (bias)")
+plt.semilogy(degrees, np.maximum(approx, 1e-6), "s-", label="approximation error (bias; values below 1e-6 drawn at 1e-6)")
 plt.semilogy(degrees, estim, "o-", label="estimation error (variance)")
 plt.semilogy(degrees, approx + estim, "k--", label="excess risk = sum")
+plt.ylim(3e-7, 1e3)
+plt.annotate(f"degree 9: {estim[-1]:.1e}, above the plot\n(a few exploding fits dominate the mean)",
+             xy=(9, 1e3), xytext=(8.9, 1e-2), ha="right", va="center", fontsize=8,
+             arrowprops=dict(arrowstyle="->", lw=0.8, relpos=(1.0, 1.0)))
 plt.title(f"Approximation vs estimation error, polynomial classes, n = {n_train}")
-plt.xlabel("polynomial degree (capacity)"); plt.ylabel("mean squared error"); plt.legend(); plt.show()
+plt.xlabel("polynomial degree (capacity)"); plt.ylabel("mean squared error (log)"); plt.legend(fontsize=8, loc="lower left"); plt.show()
 """)
 
 nb.md(r"""
 Approximation error collapses once the class contains a good approximation of the sine (degree
-3 and above); estimation error grows with degree and explodes past degree 5 on 20 points. Their
-sum is the classical U-curve — the bias–variance trade-off of Module 13 in the language of
-learning theory. Notice that the estimation error of degree 0 and 1 is not zero: even a class
-that is far too small pays a sample-size price.
+3 and above). Estimation error grows with degree overall, with a bump at degree 2: the quadratic
+adds a parameter without reducing the misfit (the best quadratic is no better than the best line,
+because $\sin 2\pi x$ is antisymmetric about $x = 0.5$ and even powers of $x - 0.5$ cannot help),
+and a misspecified class treats its misfit as extra noise. Degree 3 removes almost all of that
+misfit, so its estimation error drops back to the degree-1 level; from degree 4 on it climbs
+steadily, and past degree 5 it explodes on 20 points. The sum is the classical U-curve — the bias–variance trade-off of
+Module 13 in the language of learning theory. Notice that the estimation error of degree 0 and 1
+is not zero: even a class that is far too small pays a sample-size price.
+
+The table is easier to believe once you see the two terms as curves. Below, for three degrees,
+the best member of the class (computed from the noiseless population) is drawn against the
+truth, and around it the least-squares fits from 20 independent training sets of $n = 20$.
+""")
+
+nb.code(r"""
+g2 = np.random.default_rng(2)                       # own generator: the shared rng is left untouched
+fig, axes = plt.subplots(1, 3, figsize=(12, 3.8), sharey=True)
+for ax, deg in zip(axes, (1, 3, 7)):
+    for k in range(20):                              # 20 fresh training sets of n = 20 points
+        x = g2.uniform(0, 1, n_train); y = f_true(x) + sigma * g2.normal(size=n_train)
+        ax.plot(grid, np.polyval(np.polyfit(x, y, deg), grid), color="tab:orange", lw=0.6, alpha=0.5,
+                label="least-squares fits, 20 training sets" if k == 0 else None)
+    ax.plot(grid, f_true(grid), "k", lw=2, label="truth sin(2 pi x)")
+    ax.plot(grid, np.polyval(np.polyfit(grid, f_true(grid), deg), grid), "--", color="tab:blue", lw=2,
+            label="best in class (population)")
+    ax.set_ylim(-2, 2); ax.set_xlabel("x")
+    ax.set_title(f"degree {deg}: approximation error {approx[degrees.index(deg)]:.3f}")
+axes[0].set_ylabel("y (clipped to [-2, 2])"); axes[0].legend(fontsize=7, loc="lower left")
+fig.suptitle("Approximation error = gap between blue and black;  estimation error = spread of orange around blue")
+plt.tight_layout(); plt.show()
+""")
+
+nb.md(r"""
+**Notice that** the degree-1 fits huddle around a blue line far from the sine: almost all of the
+error is approximation, and the spread is small. At degree 3 the blue line hugs the sine and the
+fits stay close to it — both terms are small, the bottom of the U. At degree 7 the blue line *is*
+the sine, but the fits whip around it, worst near the ends of $[0, 1]$ where few points pin them
+down. That spread is the estimation error the table shows exploding; it is variance, and only
+more data or a smaller class tames it.
 """)
 
 # ---------------------------------------------------------------- Section 3
@@ -193,9 +234,10 @@ plt.ylim(1e-4, 1.5)
 plt.title(f"P(|accuracy - p| >= t) for n = {n} test examples, p = {p_true}")
 plt.xlabel("deviation t"); plt.ylabel("probability (log scale)"); plt.legend(); plt.show()
 
-for t in (0.05, 0.08, 0.10):
-    i = np.argmin(np.abs(ts - t))
-    print(f"t = {t:.2f}: empirical {empirical[i]:.4f}   Hoeffding {hoeffding[i]:.4f}   Chebyshev {chebyshev[i]:.4f}")
+for t in (0.05, 0.08, 0.10):                 # evaluated at exactly t (the tolerance keeps lattice points such as 0.6)
+    emp = np.mean(np.abs(acc - p_true) >= t - 1e-9)
+    print(f"t = {t:.2f}: empirical {emp:.4f}   Hoeffding {2 * np.exp(-2 * n * t ** 2):.4f}"
+          f"   Chebyshev {p_true * (1 - p_true) / (n * t ** 2):.4f}")
 
 eps, delta = 0.02, 0.05
 print(f"\nsample size for +-{eps} at {1-delta:.0%}:  Hoeffding n >= {int(np.ceil(np.log(2/delta)/(2*eps**2))):,}"
@@ -254,8 +296,10 @@ plt.semilogx(ms, optimism, "o-", label="simulated mean optimism of the best")
 plt.semilogx(ms, theory, "--", label="E[max of m normals] * SE")
 plt.semilogx(ms, q95, "s-", label="simulated 95% quantile")
 plt.semilogx(ms, envelope, "k:", label="union bound sqrt(ln(m/0.05)/(2n))")
+plt.ylim(-0.002, 0.085)
 plt.title("Winner's curse: how much the best of m equal models looks better")
-plt.xlabel("number of models m compared"); plt.ylabel("best validation accuracy - true accuracy"); plt.legend(); plt.show()
+plt.xlabel("number of models m compared"); plt.ylabel("best validation accuracy - true accuracy")
+plt.legend(loc="upper left", fontsize=8); plt.show()
 """)
 
 nb.md(r"""
@@ -288,11 +332,14 @@ nb.code(r"""
 from itertools import product
 from scipy.optimize import linprog
 
-def linearly_separable(X, y):
+def separator(X, y):
     # feasibility of  y_i (w.x_i + b) >= 1  <=>  -y_i (w.x_i + b) <= -1 ; variables (w1, w2, b)
     A = -(y[:, None] * np.column_stack([X, np.ones(len(X))]))
     res = linprog(c=np.zeros(3), A_ub=A, b_ub=-np.ones(len(X)), bounds=[(None, None)] * 3, method="highs")
-    return res.status == 0
+    return res.x if res.status == 0 else None          # (w1, w2, b) of one separating line, or None
+
+def linearly_separable(X, y):
+    return separator(X, y) is not None
 
 def realised_dichotomies(X):
     return [np.array(lab) for lab in product([-1, 1], repeat=len(X)) if linearly_separable(X, np.array(lab))]
@@ -305,20 +352,51 @@ print(f"4 points (square): {len(dich4)} of {2**4} realised -> shattered: {len(di
 missing = [lab for lab in product([-1, 1], repeat=4) if not linearly_separable(P4, np.array(lab))]
 print("labellings no line can realise on the square:", missing)
 
-fig, axes = plt.subplots(2, 4, figsize=(11, 5.5))
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
+
+fig, axes = plt.subplots(3, 3, figsize=(10, 9.5))
+xx, yy = np.meshgrid(np.linspace(-0.3, 1.3, 200), np.linspace(-0.3, 1.2, 200))
 for ax, lab in zip(axes.ravel(), dich3):
-    ax.scatter(P3[lab == 1, 0], P3[lab == 1, 1], c="tab:red", s=80, marker="o", label="+1")
-    ax.scatter(P3[lab == -1, 0], P3[lab == -1, 1], c="tab:blue", s=80, marker="x", label="-1")
+    w1, w2, b = separator(P3, lab)
+    score = w1 * xx + w2 * yy + b
+    ax.contourf(xx, yy, score, levels=[-1e9, 0, 1e9], colors=["#dbe8f5", "#f8dcdc"])   # the two half-planes
+    constant = np.hypot(w1, w2) < 1e-9                  # all labels equal: the bias alone does it, no line
+    if not constant:
+        ax.contour(xx, yy, score, levels=[0], colors="k", linewidths=1)
+    ax.scatter(P3[lab == 1, 0], P3[lab == 1, 1], c="tab:red", s=80, marker="o")
+    ax.scatter(P3[lab == -1, 0], P3[lab == -1, 1], c="tab:blue", s=80, marker="x")
+    ax.set_title("".join("+" if l == 1 else "-" for l in lab) + ("  (constant: w = 0)" if constant else ""))
+ax = axes.ravel()[8]                                    # ninth panel: XOR on the four corners of a square
+xor = np.array([1, -1, 1, -1])
+ax.plot(P4[xor == 1, 0], P4[xor == 1, 1], "-", color="tab:red", lw=2)
+ax.plot(P4[xor == -1, 0], P4[xor == -1, 1], "--", color="tab:blue", lw=2)
+ax.scatter(P4[xor == 1, 0], P4[xor == 1, 1], c="tab:red", s=80, marker="o")
+ax.scatter(P4[xor == -1, 0], P4[xor == -1, 1], c="tab:blue", s=80, marker="x")
+ax.set_title("XOR on 4 points: hulls cross, no line")
+for ax in axes.ravel():
     ax.set_xlim(-0.3, 1.3); ax.set_ylim(-0.3, 1.2); ax.set_xticks([]); ax.set_yticks([])
-    ax.set_title("".join("+" if l == 1 else "-" for l in lab)); ax.set_xlabel("x1"); ax.set_ylabel("x2")
-fig.suptitle("Three points in the plane: all 8 labellings are linearly separable (shattered)")
-plt.tight_layout(); plt.show()
+    ax.set_xlabel("x1"); ax.set_ylabel("x2")
+handles = [Line2D([], [], color="tab:red", marker="o", ls="", ms=8, label="label +1"),       # legend columns:
+           Line2D([], [], color="tab:blue", marker="x", ls="", ms=8, label="label -1"),      # labels | line | sides | hulls
+           Line2D([], [], color="k", lw=1, label="separating line w.x + b = 0"),
+           Line2D([], [], ls="", label=""),
+           Patch(color="#f8dcdc", label="side predicted +1"), Patch(color="#dbe8f5", label="side predicted -1"),
+           Line2D([], [], color="tab:red", lw=2, label="hull of the +1 points (XOR)"),
+           Line2D([], [], color="tab:blue", lw=2, ls="--", label="hull of the -1 points (XOR)")]
+fig.legend(handles=handles, loc="lower center", ncol=4, fontsize=8)
+fig.suptitle("Lines in the plane: every labelling of 3 points is separable; XOR on 4 points is not")
+plt.tight_layout(rect=(0, 0.07, 1, 0.97)); plt.show()
 """)
 
 nb.md(r"""
-Every one of the eight patterns on three points is separable; on the four corners of a square
-exactly the two XOR patterns ($+,-,+,-$ and $-,+,-,+$) are not. Fourteen of sixteen is also
-what the general-position formula $\Pi(n) = n^2 - n + 2$ predicts for lines on $n = 4$ points.
+Every one of the eight patterns on three points is separable: each panel shades the two sides of
+one line the linear program found (for the two constant patterns it returns $w = 0$, and the bias
+alone puts all three points on one side). On the four corners of a square exactly the two XOR
+patterns ($+,-,+,-$ and $-,+,-,+$) are not, and the last panel shows why: two finite point sets
+can be separated by a line exactly when their convex hulls do not meet, and the XOR hulls are the
+two diagonals, which cross at the centre. Fourteen of sixteen is also what the general-position
+formula $\Pi(n) = n^2 - n + 2$ predicts for lines on $n = 4$ points.
 
 ### Growth function versus $2^n$, Sauer's lemma, and the bounds as curves in $n$
 
@@ -385,8 +463,8 @@ number of *behaviours* a class can show on a sample is tiny compared with the nu
 labellings, so the union bound over behaviours (rather than hypotheses) is affordable.
 
 Right: all bounds fall like $1/\sqrt{n}$ (slope $-1/2$ on the log–log plot); the price of a
-class is a vertical offset — a factor, not a change of rate. A million hypotheses cost barely
-twice the deviation of one. The VC bound for linear classifiers in 100 dimensions ($d = 101$)
+class is a vertical offset — a factor, not a change of rate. A million hypotheses cost about
+2.2 times the deviation of one ($\sqrt{\ln(4\times10^7)/\ln 40}$). The VC bound for linear classifiers in 100 dimensions ($d = 101$)
 is above 1, i.e. vacuous, until $n \approx 630$, and still $0.35$ at $n = 10{,}000$ — true to
 its worst-case nature, and far more pessimistic than what you will see in Section 6.
 """)
@@ -430,17 +508,94 @@ plt.xlabel("training set size n"); plt.ylabel("true risk"); plt.legend(); plt.sh
 print("n       :", ns)
 print("risk    :", np.round(risk, 4))
 print("risk * n:", np.round(risk * ns, 2), "  -> roughly constant, as 1/n predicts")
+vc2 = np.sqrt(2 * 2 * np.log(np.e * 1000 / 2) / 1000) + np.sqrt(np.log(1 / 0.05) / (2 * 1000))
+print(f"\nSection 5 VC bound for intervals (d = 2, delta = 0.05) at n = 1,000: {vc2:.3f}   (2/n = {2 / 1000:.3f})")
 """)
 
 nb.md(r"""
 The fitted slope is about $-1$: doubling the data halves the error, the realisable PAC rate.
-With label noise the same experiment gives slope $-1/2$ (the agnostic rate), because the
-learner must then *average out* noise rather than merely *locate* a boundary. Compare the
-actual risk at $n = 1{,}000$ (about $0.002$) with the VC bound's $0.24$ from Section 5: the
-bound's shape is right, its constant is a hundred times too pessimistic.
+Compare the actual risk at $n = 1{,}000$ (about $0.002$) with the Section 5 VC bound for
+$d = 2$ ($0.21$ at $\delta = 0.05$, printed above): a hundred times too pessimistic, and the gap
+widens with $n$. That bound is the agnostic one, falling like $\sqrt{\ln n/n}$, while a
+realisable learner's risk falls like $1/n$; the realisable VC bound, of order
+$(d\ln n + \ln(1/\delta))/n$, has the right shape.
 
-**Try it yourself:** flip 10 % of the labels inside the loop (`y[rng.random(n) < 0.1] ^= 1`)
-and replace the exact risk by an estimate on fresh points. What slope do you get now?
+### What label noise changes
+
+Label noise changes this less than you might expect. With 10 % of the labels flipped at random,
+the best possible risk is $0.1$, and what can shrink is the *excess* risk $R(\hat h) - 0.1$. A true
+ERM's excess risk still falls like $1/n$; what slows to $1/\sqrt n$ is the deviation
+$|R(\hat h) - \hat R_S(\hat h)|$ between true and training error, the quantity the agnostic bounds
+must cover. The $1/\sqrt n$ excess-risk rate is the worst case, reached when the labels near the
+boundary are close to coin flips. One catch: "tightest interval around the positives" is ERM only
+without noise. With noise the interval that minimises training error is the one that maximises
+(positives inside $-$ negatives inside), a maximum-sum run over the sorted points. The true risk is
+still exact: the learned interval disagrees with the target on a set of length $D$, where it errs
+with probability $0.9$, and elsewhere it errs with probability $0.1$, so $R = 0.1 + 0.8\,D$.
+""")
+
+nb.code(r"""
+g6 = np.random.default_rng(6)                        # own generator: the shared rng is left untouched
+flip = 0.10                                          # fraction of labels flipped at random
+
+def erm_interval_noisy(x, y):
+    # exact ERM over intervals: the run of sorted points maximising (#positives - #negatives) inside
+    o = np.argsort(x); xs, score = x[o], np.where(y[o] == 1, 1.0, -1.0)
+    C = np.concatenate([[0.0], np.cumsum(score)])
+    gain = C[1:] - np.minimum.accumulate(C[:-1])     # best run ending at each sorted point
+    j = int(np.argmax(gain))
+    if gain[j] <= 0:
+        return 0.0, 0.0                              # predicting 0 everywhere is best
+    i = int(np.argmin(C[:j + 1]))
+    return xs[i], xs[j]
+
+def disagreement(a, b):                              # length of [a, b] xor [a_true, b_true] (x ~ Uniform[0, 1])
+    return (b - a) + (b_true - a_true) - 2 * max(0.0, min(b, b_true) - max(a, a_true))
+
+excess, deviation, old_rule = np.zeros(len(ns)), np.zeros(len(ns)), np.zeros(len(ns))
+for k, n in enumerate(ns):
+    e, d, o_ = [], [], []
+    for _ in range(400):
+        x = g6.uniform(0, 1, n); y = ((x >= a_true) & (x <= b_true)).astype(int)
+        y[g6.random(n) < flip] ^= 1
+        a, b = erm_interval_noisy(x, y)
+        R = flip + (1 - 2 * flip) * disagreement(a, b)                 # exact true risk
+        R_hat = np.mean(((x >= a) & (x <= b)).astype(int) != y)        # training error
+        e.append(R - flip); d.append(abs(R - R_hat))
+        a2, b2 = erm_interval(x, y)                                     # the noise-free rule, fed noisy labels
+        o_.append((1 - 2 * flip) * disagreement(a2, b2))
+    excess[k], deviation[k], old_rule[k] = np.mean(e), np.mean(d), np.mean(o_)
+s_exc = np.polyfit(np.log(ns), np.log(excess), 1)[0]
+s_dev = np.polyfit(np.log(ns[ns >= 320]), np.log(deviation[ns >= 320]), 1)[0]   # where the 1/sqrt(n) part dominates
+
+plt.figure(figsize=(7.5, 4.3))
+plt.loglog(ns, risk, "o-", label="no noise: true risk of ERM (plot above)")
+plt.loglog(ns, excess, "s-", label=f"{flip:.0%} noise: excess risk R - {flip} of ERM (slope {s_exc:.2f})")
+plt.loglog(ns, deviation, "^-", label=f"{flip:.0%} noise: |R - R_hat| of ERM (slope {s_dev:.2f} for n >= 320)")
+plt.loglog(ns, old_rule, "x:", color="gray", label=f"{flip:.0%} noise: 'tightest interval' rule (not ERM), excess risk")
+plt.loglog(ns, 2 / ns, "k:", lw=0.8, label="2/n")
+plt.loglog(ns, 0.25 / np.sqrt(ns), "k--", lw=0.8, label="0.25/sqrt(n)")
+plt.title("Label noise slows the deviation to 1/sqrt(n), not (here) the excess risk")
+plt.xlabel("training set size n"); plt.ylabel("risk (log scale)"); plt.legend(fontsize=7); plt.show()
+print("excess risk:", np.round(excess, 4))
+print("deviation  :", np.round(deviation, 4))
+print("old rule   :", np.round(old_rule, 3))
+""")
+
+nb.md(r"""
+**Notice that** with 10 % of the labels flipped the excess risk of a true ERM (squares) falls like
+$1/n$, almost on top of the noise-free curve: uniform label noise is a benign kind, because every
+label is still right with probability $0.9$, far from a coin flip. What slows to $1/\sqrt n$ is the
+deviation $|R - \hat R_S|$ (triangles), the quantity the agnostic bounds and every test-set error
+bar must cover. At small $n$ the deviation is dominated by the training error's own optimism,
+about $2.5/n$ here, so the triangles join the $0.25/\sqrt n$ line only from $n \approx 320$, where
+the fitted slope is about $-1/2$. The grey curve is the noise-free rule fed noisy labels: it is no longer ERM, a
+single flipped label outside the target stretches its interval, and with more data such flips land
+ever closer to 0 and 1 — so it gets *worse* with more data.
+
+**Try it yourself:** set `flip = 0.3` and then `flip = 0.45` in the cell above. The closer the
+labels are to coin flips, the longer the excess risk stays on a slow branch before the $1/n$ rate
+takes over — at $0.45$ it is still on the slow branch at $n = 1{,}280$.
 """)
 
 # ---------------------------------------------------------------- Section 7
@@ -453,8 +608,10 @@ For linear separators with $\|x\| \le r$ and normalised margin $\rho = \min_i y_
 the margin bound says the capacity is $(r/\rho)^2$ — independent of the dimension. We generate
 separable data in $\mathbb{R}^{10}$ with a true margin of $0.15$, collect several hundred
 *different* separators that all classify the 30 training points perfectly, and plot each one's
-test error against its margin. Then we run gradient descent on the logistic loss, whose direction
-converges to the maximum-margin separator.
+test error against its margin. The test points come from the same distribution as the training
+points (in both, no point lies within $0.15$ of the true boundary), as every bound
+assumes. Then we run gradient descent on the logistic loss, whose direction converges to the
+maximum-margin separator.
 """)
 
 nb.code(r"""
@@ -480,6 +637,7 @@ def margin_of(w, X, y):
 
 X_tr, y_tr, w_star = separable_data(30, rng)
 X_te = rng.normal(size=(5000, 10)); X_te /= np.linalg.norm(X_te, axis=1, keepdims=True)
+X_te = X_te[np.abs(X_te @ w_star) >= 0.15]          # same distribution as the training points (no margin band)
 y_te = np.sign(X_te @ w_star)
 
 separators = [perceptron(X_tr, y_tr, rng.permutation(30)) for _ in range(300)]
@@ -523,7 +681,8 @@ Section 7 of the guide in one picture: capacity $(r/\rho)^2$, not $d + 1$.
 
 Gradient descent on least squares from $w_0 = 0$ with step $\eta$ reaches, after $t$ steps,
 the fraction $1 - (1 - \eta\sigma_i^2)^t$ of the OLS coefficient along each singular direction
-of $X$. Ridge reaches $\sigma_i^2/(\sigma_i^2 + \lambda)$. We measure the GD fractions directly.
+of $X$. (Along each singular direction a step shrinks the distance to the OLS coefficient by the factor
+$1 - \eta\sigma_i^2$, so after $t$ steps a fraction $(1 - \eta\sigma_i^2)^t$ of it is left.) Ridge reaches $\sigma_i^2/(\sigma_i^2 + \lambda)$. We measure the GD fractions directly.
 """)
 
 nb.code(r"""
@@ -540,17 +699,20 @@ for t in range(1, 2001):
     if t in (10, 100, 1000):
         snapshots[t] = w.copy()
 
-for t, w_t in snapshots.items():
+plt.figure(figsize=(10, 4.2))
+for k, (t, w_t) in enumerate(snapshots.items()):
+    col = f"C{k}"                                               # one colour per t, shared by GD and its ridge twin
     measured = (Vt @ w_t) / (Vt @ w_ols)                        # fraction of OLS reached, per singular direction
     predicted = 1 - (1 - eta * s ** 2) ** t
-    plt.plot(s, measured, "o", label=f"GD, t = {t} (measured)")
-    plt.plot(s, predicted, "k-", lw=0.8)
+    plt.plot(s, measured, "o", color=col, label=f"GD, t = {t} (measured)")
+    plt.plot(s, predicted, "k-", lw=0.8, label="GD filter 1 - (1 - eta sigma^2)^t (predicted)" if k == 0 else None)
     lam = 1 / (eta * t)
-    plt.plot(s, s ** 2 / (s ** 2 + lam), "--", label=f"ridge, lambda = 1/(eta t) = {lam:.1f}")
+    plt.plot(s, s ** 2 / (s ** 2 + lam), "--", color=col, label=f"ridge, lambda = 1/(eta t) = {lam:.1f}")
     print(f"t = {t:4d}: max |measured - predicted filter| = {np.abs(measured - predicted).max():.2e}")
 plt.xscale("log")
 plt.title("Early stopping filter 1 - (1 - eta sigma^2)^t  vs  ridge filter sigma^2/(sigma^2 + lambda)")
-plt.xlabel("singular value sigma_i of X"); plt.ylabel("fraction of the OLS coefficient kept"); plt.legend(fontsize=8); plt.show()
+plt.xlabel("singular value sigma_i of X (log)"); plt.ylabel("fraction of the OLS coefficient kept")
+plt.legend(fontsize=8, loc="center left", bbox_to_anchor=(1.01, 0.5)); plt.tight_layout(); plt.show()
 """)
 
 nb.md(r"""
@@ -559,9 +721,57 @@ curve has the same shape and the same cut-off as ridge with $\lambda \approx 1/(
 directions with large singular values are fitted first, the weakly determined directions —
 the ones that carry mostly noise — are fitted last. Stopping early is choosing $\lambda$.
 
-**Try it yourself:** make the noise ten times larger (`5.0 * rng.normal`) and plot the test
-error of `snapshots[t]` on fresh data against $t$: it will go down and then up, the
-U-curve in the time domain.
+If stopping early is choosing $\lambda$, test error against $t$ should trace the same U-curve as
+test error against capacity. The filters make this cheap to check without running GD at all: the
+weights after $t$ steps are the OLS coefficients in the singular basis times the filter
+$1 - (1 - \eta\sigma_i^2)^t$. We keep the design $X$ and true $\beta$ from above, double the label
+noise to $1.0$, and average the test error (against the noiseless target, on 2,000 fresh inputs)
+over 100 independent noise draws.
+""")
+
+nb.code(r"""
+import matplotlib.ticker as mticker
+
+g7 = np.random.default_rng(7)                        # own generator: the shared rng is left untouched
+noise, n_draws = 1.0, 100
+X_new = g7.normal(size=(2000, 20)) @ np.diag(np.logspace(0, -1.5, 20)); f_new = X_new @ beta   # fresh inputs
+ts = np.unique(np.logspace(0, 4, 60).astype(int))
+filters = {"gd": 1 - (1 - eta * s[:, None] ** 2) ** ts,             # one column per t
+           "ridge": s[:, None] ** 2 / (s[:, None] ** 2 + 1 / (eta * ts)),
+           "ols": np.ones((len(s), 1))}
+avg_mse = {k: 0.0 for k in filters}
+for _ in range(n_draws):                             # same X, fresh label noise each time
+    ols_coef = (U.T @ (X @ beta + noise * g7.normal(size=100))) / s      # OLS in the singular basis
+    for k, F in filters.items():
+        W = Vt.T @ (F * ols_coef[:, None])           # one weight vector per column
+        avg_mse[k] = avg_mse[k] + np.mean((X_new @ W - f_new[:, None]) ** 2, axis=0) / n_draws
+gd_mse, ridge_mse, ols_mse = avg_mse["gd"], avg_mse["ridge"], avg_mse["ols"][0]
+best = int(np.argmin(gd_mse)); best_r = int(np.argmin(ridge_mse))
+
+plt.semilogx(ts, gd_mse, "-", lw=2, label="gradient descent, test MSE after t steps")
+plt.semilogx(ts, ridge_mse, "--", label="ridge with lambda = 1/(eta t)")
+plt.axhline(ols_mse, color="gray", ls=":", label="OLS (t -> infinity, lambda -> 0)")
+plt.plot(ts[best], gd_mse[best], "r*", ms=13, label=f"best stopping time t = {ts[best]}")
+plt.yscale("log"); plt.gca().yaxis.set_major_locator(mticker.LogLocator(subs=(1.0, 1.5, 2.0, 3.0, 5.0, 8.0)))  # plain labels
+plt.gca().yaxis.set_major_formatter(mticker.ScalarFormatter()); plt.gca().yaxis.set_minor_formatter(mticker.NullFormatter())
+plt.title(f"Early stopping: test error falls, then rises, as t grows (noise {noise})")
+plt.xlabel("gradient step t (log)   [ridge: lambda = 1/(eta t)]"); plt.ylabel("test MSE against the noiseless target (log)")
+plt.legend(fontsize=8); plt.show()
+print(f"start (w = 0): {np.mean(f_new ** 2):.3f}   best GD: {gd_mse[best]:.3f} at t = {ts[best]} (lambda = 1/(eta t) = {1 / (eta * ts[best]):.1f})")
+print(f"best ridge: {ridge_mse[best_r]:.3f} at t = {ts[best_r]}   OLS: {ols_mse:.3f}")
+""")
+
+nb.md(r"""
+**Notice that** the test error first falls while the strong directions are fitted, then climbs
+back to the OLS level as the weak, noise-dominated directions are fitted too. This is the capacity
+U-curve with time as the knob: stopping near the star halves the error of running to convergence.
+Ridge traced along $\lambda = 1/(\eta t)$ draws the same U, about as deep but shifted to later $t$
+by a factor of two to three — $\lambda \approx 1/(\eta t)$ is a correspondence up to a constant of
+order one, not an identity.
+
+**Try it yourself:** set `noise = 0.5` (the level of the filter experiment) and then `noise = 2.0`.
+The best stopping time moves to roughly $t \approx 170$ and $t \approx 10$: the noisier the labels,
+the earlier you should stop.
 """)
 
 # ---------------------------------------------------------------- Section 8
@@ -574,8 +784,8 @@ Features $\phi_j(x) = \max(0, w_j^\top x + b_j)$ with random frozen $w_j, b_j$ �
 network whose first layer is never trained. We fit the output weights by *minimum-norm* least
 squares (`lstsq`, which is the pseudo-inverse) and vary the number of features $p$ across the
 interpolation threshold $p = n$. Target: $f(x) = \sin x_1 + \tfrac12 x_2 x_3$ in $\mathbb{R}^5$,
-$n = 40$ training points, noise $\sigma = 0.3$. The variance of the test target is about $0.66$,
-so predicting zero would score roughly that.
+$n = 40$ training points, noise $\sigma = 0.3$. The variance of the test target is about $0.68$
+($\mathbb E[\sin^2 x_1] + \tfrac14 = (1 - e^{-2})/2 + \tfrac14$), so predicting zero would score roughly that.
 """)
 
 nb.code(r"""
@@ -622,16 +832,28 @@ print(f"\nbest under-parameterised test MSE {med_test[under].min():.3f} at p = {
 """)
 
 nb.md(r"""
-The classical U-curve is there for $p < n$: test error is minimal around $p \approx 18$ and
-rises as $p \to n$. At $p = n$ the design matrix is square and nearly singular, the minimum-norm
+The classical U-curve is there for $p < n$: test error is lowest at small $p$ (around $p \approx 10$
+here, see the printed best under-parameterised line) and rises as $p \to n$. At $p = n$ the design
+matrix is square and nearly singular, the minimum-norm
 solution must use enormous weights to interpolate, and the test error explodes (training error
 is exactly zero from here on). Beyond the threshold the extra features give the interpolator
 room to fit the data with *small* weights again — $\|w\|$ falls steadily — and the test error
 descends a second time, ending **below** the best under-parameterised model. The red curve is
 the mechanism: past the peak, more parameters mean a smaller, smoother interpolator.
 
-**Try it yourself:** set `sigma = 0.0`. Without label noise the peak at $p = n$ shrinks
-dramatically — the spike is the noise being interpolated with huge weights.
+**Try it yourself:** set `sigma = 0.0` and run the notebook again from the top, so that every
+random draw stays the same. The spike at $p = n$ shrinks to about a third — a median near $3$
+instead of $9$, with $\|w\|$ near $8$ instead of $15$ — but it does not vanish: it is still about
+nine times the best under-parameterised error, now $0.33$ at $p = 26$. The part of
+$\sin x_1 + \tfrac12 x_2x_3$ that the random features cannot represent plays the role of noise,
+and interpolating it still takes large weights. Why does noise of variance only $0.09$ matter so
+much? The spike comes from the few nearly singular directions that interpolation amplifies, and
+white noise puts its full $0.09$ on each of them, while the noise-free target puts only about
+$0.04$ there. Without label noise the second descent also goes lower (about $0.13$ at $p = 400$,
+from $0.26$). With `sigma = 1.0` instead, the spike grows to about $60$, and even 400 features
+($1.46$) no longer beat the best small model ($0.75$ at $p = 4$). If you re-run only this cell, it
+draws new data and features; each median summarises 20 runs that differ by orders of magnitude at
+$p = n$, so the spike's height can change several-fold from one draw to the next.
 
 ### Gradient descent from zero finds the minimum-norm interpolator
 
@@ -664,6 +886,9 @@ print(f"GD from random w0:   interpolates? {np.allclose(X @ w_gd1, y)}   ||w|| =
 print(f"                     max |w_GD - (pinv(X) y + null-space part of w0)| = {np.abs(w_gd1 - (w_pinv + null_part)).max():.1e}")
 plt.semilogy(dist0, label="start at 0")
 plt.semilogy(dist1, label="start at random w0")
+plt.axhline(np.linalg.norm(null_part), color="tab:orange", ls=":",
+            label=f"norm of w0's null-space part = {np.linalg.norm(null_part):.2f}")
+plt.ylim(1e-15, 1e3)
 plt.title("Distance of the GD iterate to the minimum-norm solution pinv(X) y")
 plt.xlabel("gradient step"); plt.ylabel("||w_t - pinv(X) y||"); plt.legend(); plt.show()
 """)
@@ -674,6 +899,55 @@ From a random start it still interpolates, but it keeps the null-space component
 point forever (the gradient can never see it), so the limit is the minimum-norm solution plus
 that frozen component — larger in norm and no better on new data. Initialisation scale is a
 regularisation choice too.
+
+The geometry is easiest to see with one equation in two unknowns, $2w_1 + w_2 = 2$: the
+interpolators form a line, and the row space is the single direction $x = (2, 1)$. Panel (b)
+then tracks $\|w_t\|$ for the two 50-dimensional runs above.
+""")
+
+nb.code(r"""
+fig, axes = plt.subplots(1, 2, figsize=(11, 5.2))
+ax = axes[0]
+x1, y1 = np.array([2.0, 1.0]), 2.0                   # one equation: x1 . w = y1
+w1_line = np.linspace(-1.5, 2.5, 2)
+ax.plot(w1_line, y1 - 2 * w1_line, "k-", lw=1.5, label="interpolators: 2 w1 + w2 = 2")
+ax.plot(w1_line, w1_line / 2, "--", color="gray", lw=0.8, label="row space: multiples of x = (2, 1)")
+for start, col, name in ((np.zeros(2), "tab:blue", "GD from 0"),
+                         (np.array([-1.0, 1.5]), "tab:orange", "GD from w0 = (-1, 1.5)")):
+    w = start.copy(); path = [w.copy()]
+    for _ in range(40):
+        w = w - 0.1 * x1 * (x1 @ w - y1); path.append(w.copy())
+    path = np.array(path); end = np.round(path[-1], 2) + 0.0          # + 0.0 turns -0.0 into 0.0
+    ax.plot(path[:, 0], path[:, 1], "o-", ms=3, color=col, label=f"{name} -> ({end[0]:.2f}, {end[1]:.2f})")
+radius = np.linalg.norm(x1 * y1 / (x1 @ x1)); th = np.linspace(0, 2 * np.pi, 200)
+ax.plot(radius * np.cos(th), radius * np.sin(th), ":", color="tab:blue", lw=1,
+        label=f"smallest circle that reaches the line, radius {radius:.2f}")
+ax.set_aspect("equal"); ax.set_xlim(-1.5, 2.5); ax.set_ylim(-1.6, 2.6)
+ax.set_title("(a) one equation, two unknowns"); ax.set_xlabel("w1"); ax.set_ylabel("w2")
+ax.legend(fontsize=7, loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=2)        # below the panel
+
+for start, col, name in ((np.zeros(p), "tab:blue", "start at 0"), (w0, "tab:orange", "start at random w0")):
+    w = start.copy(); norms = []
+    for _ in range(300):
+        norms.append(np.linalg.norm(w)); w = w - lr * X.T @ (X @ w - y)
+    axes[1].plot(norms, color=col, label=name)
+norm_pinv, norm_null = np.linalg.norm(w_pinv), np.linalg.norm(null_part)
+axes[1].axhline(norm_pinv, color="tab:blue", ls=":", label=f"||pinv(X) y|| = {norm_pinv:.2f}")
+axes[1].axhline(np.hypot(norm_pinv, norm_null), color="tab:orange", ls=":",
+                label=f"sqrt({norm_pinv:.2f}^2 + {norm_null:.2f}^2) = {np.hypot(norm_pinv, norm_null):.2f}  (Pythagoras)")
+axes[1].set_title(f"(b) the n = {n}, p = {p} runs: norm of the GD iterate")
+axes[1].set_xlabel("gradient step"); axes[1].set_ylabel("||w_t||"); axes[1].legend(fontsize=7, loc="lower right")
+plt.tight_layout(); plt.show()
+""")
+
+nb.md(r"""
+**Notice that** in (a) GD from zero only ever moves along the row direction $x = (2, 1)$, so it
+meets the line of interpolators at the one point where the smallest circle around the origin
+touches it: $(0.8, 0.4)$, the minimum-norm solution $X^{+}y$. Started at $(-1, 1.5)$ it moves
+parallel to the same direction and stops at $(0, 2)$, keeping the offset along the line it
+started with. Panel (b) is the same picture in 50 dimensions: from zero, $\|w_t\|$ settles at
+$\|X^{+}y\|$; from $w_0$ it settles at $\sqrt{\|X^{+}y\|^2 + \|\text{null part}\|^2}$, because the
+frozen null-space part is orthogonal to everything gradient descent can change.
 """)
 
 # ---------------------------------------------------------------- Section 8b: learning curves / power law
@@ -686,50 +960,69 @@ MSE) is about $2\sigma^2 p/n$, i.e. a power law with exponent $-1$. A misspecifi
 its own approximation error as extra noise, so the fair comparison uses the residual variance
 $\sigma_{\text{eff}}^2 = \sigma^2 + \text{approximation error}$ in place of $\sigma^2$. We fit
 $c\,n^{-\gamma}$ to the measured gap and overlay $2\sigma_{\text{eff}}^2 p/n$.
+
+At large $n$ the gap (about $0.002$ at $n = 640$) is smaller than the luck of a single noise draw
+in the training MSE, so it has to be measured with care. The test MSE is computed exactly, as
+$\sigma^2$ plus the mean squared distance between the fit and the truth on a dense grid. The
+training MSE gets a **control variate** (Module 8): the quantity
+$\frac1n\sum_i (y_i - h^*(x_i))^2 - \sigma_{\text{eff}}^2$, with $h^*$ the best polynomial of the
+class, has mean zero but shares the training MSE's luck, so adding it to the gap cancels most of
+that noise without moving the average. This section also starts from its own seed, so its numbers
+do not depend on the cells above.
 """)
 
 nb.code(r"""
+import matplotlib.ticker as mticker
+
+rng = np.random.default_rng(8)                       # re-seeded: this section's numbers do not depend on the cells above
 f_true = lambda x: np.sin(2 * np.pi * x)
 sigma = 0.3
 ns = np.array([20, 40, 80, 160, 320, 640])
 grid = np.linspace(0, 1, 2001)
 fig, axes = plt.subplots(1, 2, figsize=(11, 4))
 for deg, c in ((1, "tab:blue"), (5, "tab:red")):
-    approx_err = np.mean((np.polyval(np.polyfit(grid, f_true(grid), deg), grid) - f_true(grid)) ** 2)
+    best_c = np.polyfit(grid, f_true(grid), deg)                # best in class h*
+    approx_err = np.mean((np.polyval(best_c, grid) - f_true(grid)) ** 2)
     sigma_eff2 = sigma ** 2 + approx_err                      # what a misspecified model sees as noise
     test, gap = [], []
     for n in ns:
-        te, g = [], []
+        te_n, gap_n = [], []
         for _ in range(100):
             x = rng.uniform(0, 1, n); y = f_true(x) + sigma * rng.normal(size=n)
             coef = np.polyfit(x, y, deg)
-            xt = rng.uniform(0, 1, 2000); yt = f_true(xt) + sigma * rng.normal(size=2000)
-            tr_e = np.mean((np.polyval(coef, x) - y) ** 2); te_e = np.mean((np.polyval(coef, xt) - yt) ** 2)
-            te.append(te_e); g.append(te_e - tr_e)
-        test.append(np.mean(te)); gap.append(np.mean(g))
+            te_e = sigma ** 2 + np.mean((np.polyval(coef, grid) - f_true(grid)) ** 2)   # exact test MSE
+            tr_e = np.mean((np.polyval(coef, x) - y) ** 2)
+            luck = np.mean((y - np.polyval(best_c, x)) ** 2) - sigma_eff2             # control variate, mean 0
+            te_n.append(te_e); gap_n.append(te_e - tr_e + luck)
+        test.append(np.mean(te_n)); gap.append(np.mean(gap_n))
     test, gap = np.array(test), np.array(gap)
-    slope, icpt = np.polyfit(np.log(ns), np.log(gap), 1)
-    axes[0].plot(ns, test, "o-", color=c, label=f"degree {deg}")
-    axes[1].loglog(ns, gap, "o", color=c, label=f"degree {deg}: gap ~ {np.exp(icpt):.1f} n^({slope:.2f})")
-    axes[1].loglog(ns, np.exp(icpt) * ns ** slope, "-", color=c, lw=0.8)
+    fit = ns >= 40                                          # n = 20 with p = 6 is the near-p ~ n case
+    slope, icpt = np.polyfit(np.log(ns[fit]), np.log(gap[fit]), 1)
+    axes[0].semilogx(ns, test, "o-", color=c, label=f"degree {deg}")
+    axes[1].loglog(ns, gap, "o", color=c, label=f"degree {deg}: measured gap")
+    axes[1].loglog(ns[fit], np.exp(icpt) * ns[fit] ** slope, "-", color=c, lw=0.8,
+                   label=f"fit (n >= 40): {np.exp(icpt):.2f} n^({slope:.2f})")
     axes[1].loglog(ns, 2 * sigma_eff2 * (deg + 1) / ns, ":", color=c, lw=1.2, label=f"theory 2 sigma_eff^2 p / n, p = {deg+1}")
-    print(f"degree {deg}: approximation error {approx_err:.4f}, sigma_eff^2 = {sigma_eff2:.4f};  test MSE {np.round(test, 3)};"
-          f"  fitted gap ~ {np.exp(icpt):.2f} n^({slope:.2f}) vs theory {2 * sigma_eff2 * (deg + 1):.2f} / n")
+    print(f"degree {deg}: approximation error {approx_err:.4f}, sigma_eff^2 = {sigma_eff2:.4f};  test MSE {np.round(test, 3)}")
+    print(f"          gap {np.round(gap, 4)};  fitted gap ~ {np.exp(icpt):.2f} n^({slope:.2f}) vs theory {2 * sigma_eff2 * (deg + 1):.2f} / n")
 axes[0].axhline(sigma ** 2, color="gray", ls=":", label="noise floor sigma^2")
-axes[0].set_title("Learning curves: test MSE vs n"); axes[0].set_xlabel("n"); axes[0].set_ylabel("test MSE"); axes[0].legend()
-axes[1].set_title("Generalisation gap follows a power law"); axes[1].set_xlabel("n"); axes[1].set_ylabel("test MSE - train MSE"); axes[1].legend(fontsize=7)
+axes[0].set_title("Learning curves: test MSE vs n"); axes[0].set_xlabel("n (log)"); axes[0].set_ylabel("test MSE"); axes[0].legend()
+axes[1].set_title("Generalisation gap follows a power law"); axes[1].set_xlabel("n (log)"); axes[1].set_ylabel("test MSE - train MSE (log)"); axes[1].legend(fontsize=7)
+for ax in axes:
+    ax.set_xticks(ns); ax.xaxis.set_major_formatter(mticker.ScalarFormatter()); ax.xaxis.set_minor_formatter(mticker.NullFormatter())
 plt.tight_layout(); plt.show()
 """)
 
 nb.md(r"""
 The straight line (degree 1) plateaus far above the noise floor: its approximation error
 ($\approx 0.20$) never goes away. Degree 5 is misspecified too, but barely, and its curve
-approaches $\sigma^2$. Both gaps follow power laws with exponents near $-1$, and for $n \ge 80$
-they sit on the $2\sigma_{\text{eff}}^2 p/n$ line once the approximation error is counted as noise.
-The fitted constants come out larger than the theory's because the smallest sample sizes pull
-the fit up: with a uniform design and few points the variance term exceeds its $p/n$
-approximation, and $p = 6$ parameters on $n = 20$ points is already near the $p \approx n$
-instability of Section 8. The large-language-model scaling laws
+approaches $\sigma^2$. Both gaps follow power laws with exponents near $-1$ (the fitted exponents
+are printed above), and from $n \approx 80$ on they sit close to the $2\sigma_{\text{eff}}^2 p/n$
+line once the approximation error is counted as noise. The fitted constants come out larger than
+the theory's because the smaller sample sizes pull the fit up: with a uniform design and few
+points the variance term exceeds its $p/n$ approximation. At $n = 20$, left out of the fit, the
+degree-5 gap is many times the line: $p = 6$ parameters on $n = 20$ points is already near the
+$p \approx n$ instability of Section 8. The large-language-model scaling laws
 of the guide — $L = E + A/N^\alpha + B/D^\beta$ — are this picture with far shallower
 exponents ($\beta \approx 0.28$) on far harder targets.
 """)
@@ -740,18 +1033,26 @@ nb.md(r"""
 
 Train on $x \sim \mathcal N(0.3, 0.5^2)$, deploy on $x \sim \mathcal N(1.0, 0.25^2)$; the regression
 function $f(x) = x^3 - x$ never changes, so this is pure **covariate shift**. A straight line is
-misspecified, and the best line for one input distribution is a bad line for the other: around
-$x = 0.3$ the cubic is almost flat, around $x = 1$ it climbs steeply.
+misspecified, and the best line for one input distribution is a bad line for the other. Over the
+bulk of the training inputs the cubic dips and rises again, so the best straight line for that
+population is almost flat; around $x = 1$ the cubic climbs steeply. (For Gaussian inputs
+$x \sim \mathcal N(\mu, s^2)$ the best line's slope is the average slope
+$\mathbb E[f'(x)] = 3\mu^2 + 3s^2 - 1$: $0.02$ for the training population, $2.19$ for the
+deployment one; this is Stein's lemma, $\operatorname{Cov}(x, f(x)) = s^2\,\mathbb E[f'(x)]$, divided by
+$\operatorname{Var}(x) = s^2$.)
 **Importance weighting** — multiplying each training loss by $w(x) = p_{\text{test}}(x)/p_{\text{train}}(x)$ —
-turns the training ERM into an unbiased estimate of the test risk.
+makes the weighted training loss an unbiased estimate of the test risk, so minimising it fits the
+model for the deployment population.
 """)
 
 nb.code(r"""
 from scipy.stats import norm
 
+rng = np.random.default_rng(9)                       # re-seeded: this section's numbers do not depend on the cells above
 f_shift = lambda x: x ** 3 - x
 mu_tr, sd_tr, mu_te, sd_te, n = 0.3, 0.5, 1.0, 0.25, 100
 mse = {"in-distribution test": [], "shifted test, unweighted fit": [], "shifted test, importance-weighted fit": []}
+ess = []
 for _ in range(200):
     x_tr = rng.normal(mu_tr, sd_tr, n); y_tr = f_shift(x_tr) + 0.3 * rng.normal(size=n)
     x_same, x_shift = rng.normal(mu_tr, sd_tr, 4000), rng.normal(mu_te, sd_te, 4000)
@@ -761,31 +1062,82 @@ for _ in range(200):
     mse["in-distribution test"].append(np.mean((np.polyval(c, x_same) - f_shift(x_same)) ** 2))
     mse["shifted test, unweighted fit"].append(np.mean((np.polyval(c, x_shift) - f_shift(x_shift)) ** 2))
     mse["shifted test, importance-weighted fit"].append(np.mean((np.polyval(c_w, x_shift) - f_shift(x_shift)) ** 2))
+    ess.append(w_imp.sum() ** 2 / (w_imp ** 2).sum())                          # effective sample size
 for k, v in mse.items():
     print(f"{k:40s} mean MSE {np.mean(v):.4f}  (sd over runs {np.std(v):.4f})")
-print(f"effective sample size of the last weighted fit: {w_imp.sum()**2 / (w_imp**2).sum():.1f} of {n}")
+print(f"effective sample size of the weighted fits: {np.mean(ess):.1f} of {n} on average, {ess[-1]:.1f} in the last run")
+print(f"slopes in the last run: unweighted {c[0]:.2f}, weighted {c_w[0]:.2f}")
 
-xs = np.linspace(-1, 2, 300)
+xs = np.linspace(-1.6, 2.2, 300)
 plt.plot(xs, f_shift(xs), "k", label="true f(x) = x^3 - x")
 plt.scatter(x_tr, y_tr, s=10, alpha=0.5, label="training data  x ~ N(0.3, 0.5^2)")
 plt.plot(xs, np.polyval(c, xs), "--", label="unweighted line")
 plt.plot(xs, np.polyval(c_w, xs), "-.", label="importance-weighted line")
-plt.fill_between(xs, -2, 4, where=(np.abs(xs - mu_te) < 2 * sd_te), color="tab:green", alpha=0.08, label="deployment region x ~ N(1, 0.25^2)")
+plt.fill_between(xs, -2, 4, where=(np.abs(xs - mu_te) < 2 * sd_te), color="tab:green", alpha=0.08,
+                 label="deployment region: mean +- 2 sd of N(1, 0.25^2)")
 plt.ylim(-1.2, 3.5); plt.title("Covariate shift: a misspecified model fitted for the wrong population")
 plt.xlabel("x"); plt.ylabel("y"); plt.legend(fontsize=8); plt.show()
 """)
 
 nb.md(r"""
-The unweighted line is tuned to where the training data are dense ($x \approx 0.3$, where the
-cubic is nearly flat) and is almost horizontal; in the deployment region the true function has
-slope about $2$, and the shifted-test MSE is more than double the in-distribution one. Re-weighting
-the training points by the density ratio fits the line for the deployment population and cuts
-the shifted error by a factor of about five, at the cost of a smaller effective sample size
-(about 20 of 100 — a few points in the right tail carry most of the weight). The i.i.d. test
+The unweighted line is tuned to where the training data are dense (where the cubic's dip and rise
+average out to a slope of about $0.02$) and is almost horizontal; in the deployment region the
+true function has slope about $2$, and the shifted-test MSE is more than double the
+in-distribution one. Re-weighting the training points by the density ratio fits the line for the
+deployment population and cuts the shifted error by a factor of about five, at the cost of a
+smaller effective sample size (about 20 of 100 on average — a few points in the right tail carry
+most of the weight). The i.i.d. test
 set from the training distribution — the first row — would never have revealed the problem;
 only data from the deployment distribution can. With a well-specified model (try degree 3)
 the unweighted fit is already fine under the shift: covariate shift hurts *because* the class
 is wrong somewhere, and importance weighting then trades bias for variance.
+
+Where does that variance come from? The next figure shows the density ratio itself and how the
+weight of the last weighted fit is shared among its 100 training points.
+""")
+
+nb.code(r"""
+xs_d = np.linspace(-1.5, 2.2, 400)
+fig, axes = plt.subplots(1, 2, figsize=(11, 4))
+axes[0].plot(xs_d, norm.pdf(xs_d, mu_tr, sd_tr), label="training density N(0.3, 0.5^2)")
+axes[0].plot(xs_d, norm.pdf(xs_d, mu_te, sd_te), label="deployment density N(1, 0.25^2)")
+ax_w = axes[0].twinx()
+ax_w.semilogy(xs_d, norm.pdf(xs_d, mu_te, sd_te) / norm.pdf(xs_d, mu_tr, sd_tr), "k--", lw=1,
+              label="weight w(x) = p_test / p_train (right axis)")
+ax_w.set_ylim(1e-4, 1e2); ax_w.set_ylabel("importance weight (log)")
+h1, l1 = axes[0].get_legend_handles_labels(); h2, l2 = ax_w.get_legend_handles_labels()
+axes[0].legend(h1 + h2, l1 + l2, fontsize=7, loc="upper left")
+axes[0].set_title("Densities and the density ratio"); axes[0].set_xlabel("x"); axes[0].set_ylabel("density")
+
+order = np.argsort(w_imp)[::-1]                       # heaviest training point first
+share = np.cumsum(w_imp[order]) / w_imp.sum()
+k90 = int(np.searchsorted(share, 0.9)) + 1
+axes[1].plot(np.arange(1, n + 1), share, "o-", ms=3, label="cumulative share of the weight")
+axes[1].axhline(0.9, color="gray", ls=":")
+axes[1].axvline(k90, color="gray", ls=":", label=f"{k90} of {n} points carry 90% of the weight")
+axes[1].plot([], [], " ", label=f"effective sample size {ess[-1]:.1f} of {n}")
+axes[1].set_title("Who carries the weight in the last weighted fit")
+axes[1].set_xlabel("training points, heaviest first"); axes[1].set_ylabel("cumulative share of total weight")
+axes[1].legend(fontsize=8, loc="lower right")
+plt.tight_layout(); plt.show()
+x_peak = (mu_te / sd_te**2 - mu_tr / sd_tr**2) / (1 / sd_te**2 - 1 / sd_tr**2)   # where log w(x) has zero slope
+print(f"the density ratio peaks at x = {x_peak:.2f} with weight "
+      f"{norm.pdf(x_peak, mu_te, sd_te) / norm.pdf(x_peak, mu_tr, sd_tr):.2f};  "
+      f"largest weight in the last run {w_imp.max():.2f};  {k90} of {n} points carry 90% of the weight")
+""")
+
+nb.md(r"""
+**Notice that** the density ratio is a bump, not a ramp, because the deployment density is
+narrower than the training one: it peaks at about $7.4$ near $x \approx 1.23$ and falls to almost
+nothing on both sides. Training points between 1 and 1.5 count about five to seven and a half
+times; points left of
+0 count almost nothing. In the last weighted fit about a fifth of the points carry 90 % of the
+weight, which the effective sample size summarises: on average over the 200 runs the weighted line
+is fitted to about 20 points' worth of data (printed above). That is the variance side of the
+trade: the bias from fitting the line for the wrong population is removed (no line can follow the
+cubic, so that misfit stays), but as if four-fifths of the sample had been thrown away. If the
+deployment density were *wider* than the training one, the ratio would grow
+without bound in the tails and a single point could dominate the fit.
 """)
 
 # ---------------------------------------------------------------- Section 10
@@ -805,12 +1157,14 @@ from sklearn.model_selection import cross_val_score, KFold
 from sklearn.pipeline import make_pipeline
 from sklearn.feature_selection import SelectKBest, f_classif
 
+rng = np.random.default_rng(10)                      # re-seeded: this section's numbers do not depend on the cells above
 n, p = 100, 5000
 X_noise = rng.normal(size=(n, p)); y_rand = rng.integers(0, 2, n)
 cv = KFold(10, shuffle=True, random_state=0)
 
-corr = np.abs((X_noise - X_noise.mean(0)).T @ (y_rand - y_rand.mean()))
-top50 = np.argsort(-corr)[:50]                               # selection sees ALL labels -> leakage
+Xc, yc = X_noise - X_noise.mean(0), y_rand - y_rand.mean()
+corr = Xc.T @ yc / (np.linalg.norm(Xc, axis=0) * np.linalg.norm(yc))   # Pearson r of each feature with the labels
+top50 = np.argsort(-np.abs(corr))[:50]                       # selection sees ALL labels -> leakage
 leaky = cross_val_score(LogisticRegression(max_iter=1000), X_noise[:, top50], y_rand, cv=cv)
 
 proper = cross_val_score(make_pipeline(SelectKBest(f_classif, k=50), LogisticRegression(max_iter=1000)),
@@ -821,9 +1175,41 @@ print(f"proper pipeline: 10-fold CV accuracy {proper.mean():.3f} +- {proper.std(
 
 nb.md(r"""
 The leaky protocol reports over 90 % accuracy on data with no signal; the honest one reports
-chance. Every bound in this module assumes the test data were untouched by the training
-process — including by preprocessing, feature selection and hyper-parameter choices. The
-`Pipeline` is how you make that assumption true in code.
+chance. Both use the same selection rule — for two classes, ranking features by $|r|$ is the same
+as ranking them by the ANOVA $F$ statistic that `SelectKBest(f_classif)` uses — and differ only in
+*which labels* the rule may look at. Every bound in this module assumes the test data were
+untouched by the training process — including by preprocessing, feature selection and
+hyper-parameter choices. The `Pipeline` is how you make that assumption true in code. The next
+figure shows the mechanism.
+""")
+
+nb.code(r"""
+fig, axes = plt.subplots(1, 2, figsize=(11, 4))
+axes[0].hist(np.abs(corr), bins=60, color="lightgray", label=f"all {p:,} noise features")
+axes[0].hist(np.abs(corr[top50]), bins=15, color="tab:red", label=f"the 50 selected (using all {n} labels)")
+axes[0].axvline(np.sqrt(2 / (np.pi * n)), color="k", ls=":", label="typical |r| of pure noise, sqrt(2/(pi n))")
+axes[0].set_title("Selection picks the luckiest noise")
+axes[0].set_xlabel("|correlation with the labels|"); axes[0].set_ylabel("number of features"); axes[0].legend(fontsize=7)
+
+jitter = np.linspace(-0.08, 0.08, len(leaky))
+axes[1].scatter(1 + jitter, leaky, color="tab:red", marker="o", label="leaky: select on all data, then CV")
+axes[1].scatter(2 + jitter, proper, color="tab:blue", marker="s", label="Pipeline: select inside each fold")
+axes[1].axhline(0.5, color="k", ls=":", label="chance")
+axes[1].set_xticks([1, 2]); axes[1].set_xticklabels(["leaky", "Pipeline"]); axes[1].set_xlim(0.5, 2.5); axes[1].set_ylim(0, 1.05)
+axes[1].set_title("Accuracy on each of the 10 test folds")
+axes[1].set_xlabel("protocol"); axes[1].set_ylabel("fold accuracy"); axes[1].legend(fontsize=7, loc="lower left")
+plt.tight_layout(); plt.show()
+print(f"typical |r| {np.abs(corr).mean():.3f};  selected |r| from {np.abs(corr[top50]).min():.3f} to {np.abs(corr[top50]).max():.3f}"
+      f" (mean {np.abs(corr[top50]).mean():.3f})")
+""")
+
+nb.md(r"""
+**Notice that** the 50 features the leaky protocol keeps are not typical noise: their correlation
+with the labels (0.25 to 0.36, printed above) sits in the far tail of 5,000 null correlations whose
+typical size is about $0.08$. They were chosen *because* they happen to match these particular 100
+labels, test folds included, so every test fold looks predictable. Inside a `Pipeline` the
+selection never sees the test fold, the chosen features are just noise there, and the fold
+accuracies scatter around $0.5$.
 """)
 
 # ---------------------------------------------------------------- Summary
@@ -835,13 +1221,18 @@ nb.md(r"""
 - Excess risk = approximation + estimation (+ optimisation); the U-curve is their sum.
 - Hoeffding: $P(|\hat p - p| \ge t) \le 2e^{-2nt^2}$ — valid, loose, and exponential, which is
   what makes the union bound cheap. About 4,600 examples pin an accuracy to ±0.02 at 95 %.
-- The best of $m$ models on a validation set is optimistic by roughly
-  $\sqrt{2\ln m}\cdot\text{SE}$; the union bound gives the distribution-free envelope.
+- The best of $m$ models on a validation set is optimistic by about
+  $\mathbb E[\max \text{ of } m \text{ standard normals}]\cdot\text{SE}$ (1.54 SE for $m = 10$,
+  2.51 for $m = 100$, never more than $\sqrt{2\ln m}$); the union bound gives the
+  distribution-free envelope.
 - Lines in the plane shatter 3 points but not 4; Sauer's lemma makes the growth function
   polynomial; VC bounds fall like $\sqrt{d\ln n/n}$ with pessimistic constants.
-- Realisable learning curves fall like $1/n$; agnostic ones like $1/\sqrt n$.
+- Realisable learning curves fall like $1/n$, and so does the excess risk under label noise that
+  stays away from a coin flip; the deviation $|R - \hat R_S|$ that the agnostic bounds cover falls
+  like $1/\sqrt n$, which is also the worst-case excess-risk rate.
 - Among zero-training-error separators, larger margin means lower test error, independently
-  of dimension; early stopping reproduces ridge's filter with $\lambda \approx 1/(\eta t)$.
+  of dimension; early stopping reproduces ridge's filter with $\lambda \approx 1/(\eta t)$ and
+  traces the same test-error U-curve in time.
 - Random-feature regression shows double descent with a spike at $p = n$ and a second
   descent driven by shrinking $\|w\|$; GD from zero converges to the minimum-norm interpolator.
 - Covariate shift breaks a misspecified model even though $P(y \mid x)$ is unchanged;
@@ -1034,8 +1425,8 @@ check_hash('hidden: crossover n for t=0.05, p=0.8', n_cross if isinstance(n_cros
 Chebyshev uses the variance $p(1-p)/n$ of the proportion and decays like $1/(nt^2)$; Hoeffding
 uses only the range $[0, 1]$ and decays like $e^{-2nt^2}$. For small $nt^2$ the constant 2 and
 the ignored variance make Hoeffding the *looser* bound (at $n = 100$, $t = 0.1$: 0.27 against
-0.16); the exponential wins once $nt^2$ is a few units — the crossover for $t = 0.05$,
-$p = 0.8$ is in the low hundreds — and by $n = 1{,}000$ Chebyshev is several times larger.
+0.16); the exponential wins once $nt^2$ passes about 1.5 here — the crossover for $t = 0.05$,
+$p = 0.8$ is at $n = 580$, where $nt^2 = 1.45$ — and by $n = 1{,}000$ Chebyshev is several times larger.
 A common slip is to forget the factor 2 in Hoeffding's two-sided form, or to use $1/4$
 instead of $p(1-p)$ in Chebyshev (which is also valid but looser).
 """,
@@ -1347,9 +1738,9 @@ maximum of $m$ such scores exceeds $a$ by roughly $\mathbb E[\max \text{ of } m 
 standard errors — $1.54$ for $m = 10$, $2.51$ for $m = 100$ — because selection keeps the lucky
 draws. The optimism shrinks like $1/\sqrt n$ but only grows like $\sqrt{\ln m}$, which is why
 "compare fewer models" is a weaker lever than "use more validation data". Common wrong turns:
-averaging the best *accuracy* instead of the *excess* over `acc`, or reusing one score matrix
-across the three values of $m$ (which is fine) while forgetting that `m = 1` must come out near
-zero (if it does not, the subtraction is wrong).
+averaging the best *accuracy* instead of its *excess* over `acc` (`m = 1` then comes out near
+0.8, not 0), or taking the maximum over the wrong axis (over rounds, `axis=0`, instead of over
+models, `axis=1`).
 """,
 )
 
@@ -1376,8 +1767,8 @@ $\tfrac12\|Xw - y\|^2$ **starting from `w = 0`**, with step size `lr` (default
 Use only NumPy array operations — no `lstsq`, `pinv` or `solve`.
 
 The checks verify that for $p > n$ your iterate (i) interpolates the data, (ii) coincides with
-`np.linalg.pinv(X) @ y`, and (iii) is shorter than any other interpolator; and that for $p < n$
-it recovers ordinary least squares.
+`np.linalg.pinv(X) @ y`, and (iii) is shorter than an interpolator obtained by adding a
+null-space vector to it; and that for $p < n$ it recovers ordinary least squares.
 """,
     starter=r"""
 def gd_least_squares(X, y, steps=5000, lr=None):
@@ -1399,7 +1790,7 @@ try:
     shorter = np.linalg.norm(_w) < np.linalg.norm(_other) and np.allclose(_X @ _other, _y, atol=1e-6)
 except Exception:
     shorter = False
-check('p > n: the GD solution is the shortest interpolator', shorter)
+check('p > n: adding a null-space vector gives a longer interpolator', shorter)
 _X2 = _g.normal(size=(60, 5)); _y2 = _X2 @ np.arange(1., 6.) + 0.1 * _g.normal(size=60)
 try:
     _w2 = gd_least_squares(_X2, _y2)
@@ -1524,8 +1915,9 @@ to recover a non-vacuous story.
 $d_{\mathrm{VC}}/n \approx 2\times10^4$ the right-hand side exceeds 1. A bound above 1 is *vacuous*, not
 false: it says the theory offers no guarantee, which is different from predicting failure. The
 bound is a worst case over all distributions and all hypotheses in the class; it cannot be
-tightened for this architecture because (b) the same network reaches zero training error on
-CIFAR-10 with randomly permuted labels. If the class can fit arbitrary labels on $n$ points,
+tightened for this architecture because (b) networks of this kind reach zero training error on
+CIFAR-10 when the labels are replaced by random ones (and about 95 % training accuracy on ImageNet
+with random labels). If the class can fit arbitrary labels on $n$ points,
 there *are* hypotheses in it whose generalisation gap is essentially 1, so any statement of the
 form "for all $h$ in the class, $R(h) - \hat R_S(h)$ is small" is simply untrue; uniform convergence
 over the architecture class is dead on arrival. (c) The modern account restricts attention to
@@ -1561,7 +1953,7 @@ fails in deployment.
 """,
     answer_md=r"""
 Claim 1 is a misreading of the averaging. NFL averages uniformly over *all* $2^{|\mathcal X|}$
-labelings of the domain, almost all of which are incompressible noise with no relation between
+labellings of the domain, almost all of which are incompressible noise with no relation between
 nearby inputs. Real problems are not drawn from that uniform measure — images, text and
 molecules have structure — and on any *particular* distribution algorithms differ enormously.
 Benchmarks measure performance on the structured problems we care about, which is exactly
@@ -1611,7 +2003,13 @@ the other.
 2. Average over repetitions and plot test MSE and training MSE against $n$ (log $x$-axis) with
    the noise floor $\sigma^2$ marked; on a second log–log panel plot the mean gap against $n$.
 3. Fit a power law $\text{gap} \approx c\,n^{-\gamma}$ by linear regression of $\log(\text{gap})$ on
-   $\log n$; report $c$ and $\gamma$.
+   $\log n$; report $c$ and $\gamma$. At the largest $n$ the gap is tiny next to the run-to-run
+   noise of the training MSE. If a mean gap comes out $\le 0$, raise `n_reps`, or use the control
+   variate of the lesson's learning-curve section: compute the test MSE exactly as
+   $\sigma^2 + \text{mean}((\hat y - f)^2)$ over a dense grid on $[-1, 1]$ **and** add
+   $\text{mean}((y - f(x))^2) - \sigma^2$, which has mean zero, to each repetition's gap; together
+   they make every repetition's gap positive. The exact test MSE on its own is not enough, because
+   most of the noise is in the training MSE.
 4. Compare with theory: for OLS with $p$ parameters, $\mathbb E[\text{train MSE}] \approx \sigma^2(1 - p/n)$
    and $\mathbb E[\text{test MSE}] \approx \sigma^2(1 + p/n)$, so the gap is $\approx 2\sigma^2 p/n$:
    $\gamma = 1$ and $c = 2\sigma^2 p = 2.0$. Overlay this line.
@@ -1652,6 +2050,15 @@ $c \approx 2.5$–$3$, against the theory line $2\sigma^2 p/n = 2/n$. `curve_fit
 is $\sigma^2 p/n$ plus a small-$n$ correction. The exponent is $1$ because the estimator is
 well specified and its excess risk is pure variance $\propto 1/n$; the $1/\sqrt n$ in the
 Hoeffding and VC bounds is a high-probability deviation bound, not an expected excess risk.
+With 200 repetitions the mean gap at $n = 640$–$1{,}280$ (about $0.002$) is only about two standard
+errors above zero, so another seed can make one of them $\le 0$ and break the logarithm. More
+repetitions fix that, and so does the lesson's control variate: with the exact test MSE
+$\sigma^2 + \text{mean}((\hat y - f)^2)$ on a dense grid and $\text{mean}((y - f(x))^2) - \sigma^2$
+added to each repetition's gap, the gap of a well-specified fit becomes the fit's mean squared
+error against $f$ plus the share of the noise that lies in the fitted directions,
+$\|H(y - f(x))\|^2/n$ with $H$ the hat matrix of Module 13, so it is positive in every repetition.
+The exact test MSE alone narrows the spread of a repetition's gap only by about a fifth (from about
+$0.013$ to $0.010$ at $n = 1{,}280$), because the training MSE carries most of the noise.
 """,
     solution_code=PROJECT_DATA + r"""
 

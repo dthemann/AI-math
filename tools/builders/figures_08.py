@@ -119,7 +119,7 @@ def fig_geometric_memoryless():
     ax2.legend(loc="upper right", fontsize=8.5, handlelength=1.2, borderaxespad=0.3)
     ax2.grid(axis="x", visible=False)
     ax2.set_title("(b) Memoryless: after five non-buyers\nthe rest is a fresh Geometric(0.1)")
-    ax2.set_xlabel("visitor number $k$"); ax2.set_ylabel("conditional probability")
+    ax2.set_xlabel("visitor number $k$"); ax2.set_ylabel("probability")    # grey bars are unconditional; the legend says which
 
     # (c) over-dispersion: the same mean as a Poisson, three times the standard deviation
     y = np.arange(0, 91)
@@ -133,8 +133,8 @@ def fig_geometric_memoryless():
                Line2D([], [], color="C0", marker="o", ms=2.8, lw=1.1, label=f"Poisson(27): variance 27,\nsd {po.std():.1f}"),
                Line2D([], [], color="k", ls="--", lw=1.1, label="shared mean 27"),
                Patch(fc="C1", hatch="////", ec="k", lw=0, label=f"$P(Y \\leq 10) = {cdf10:.3f}$")]
-    ax3.set_xlim(-1, 90); ax3.set_ylim(0, 0.135)
-    ax3.legend(handles=handles, loc="upper right", fontsize=8.5, handlelength=1.2, borderaxespad=0.3)
+    ax3.set_xlim(-1, 90); ax3.set_ylim(0, 0.15)                # headroom: the legend clears the Poisson peak (0.077)
+    ax3.legend(handles=handles, loc="upper right", fontsize=8.5, handlelength=1.2, borderaxespad=0.3, framealpha=1)
     ax3.grid(axis="x", visible=False)
     ax3.set_title("(c) Same mean 27, three times the\nspread: over-dispersed against Poisson")
     ax3.set_xlabel("non-buyers before the 3rd purchase"); ax3.set_ylabel("probability")
@@ -183,7 +183,7 @@ def fig_poisson_process():
     ax1.set_xlim(0, 8); ax1.set_ylim(0, 32)
     ax1.set_xticks(range(9))
     ax1.grid(False)
-    ax1.set_title("(a) One simulated shift: rate 3 per\nhour, 24 calls ($= 8 \\times 3$) in 8 hours")
+    ax1.set_title("(a) One simulated shift at 3 per hour:\n24 calls in 8 hours, mean $8 \\times 3 = 24$")
     ax1.set_xlabel("time (hours)"); ax1.set_ylabel("calls so far $N(t)$")
 
     # (b) counts in one hour: Poisson bars and the Binomial markers it approximates
@@ -196,7 +196,7 @@ def fig_poisson_process():
     boxed(ax2, (10.45, 0.135), f"largest difference,\nBinomial–Poisson,\nover all $k$: {maxdiff:.4f}", ha="right", va="center", fontsize=8.5)
     ax2.set_xlim(-0.7, 10.7); ax2.set_ylim(0, 0.36)
     ax2.set_xticks(k)
-    ax2.legend(loc="upper right", fontsize=8.5, handlelength=1.4, borderaxespad=0.3)
+    ax2.legend(loc="upper right", fontsize=8.5, handlelength=1.4, borderaxespad=0.3, framealpha=1)
     ax2.grid(axis="x", visible=False)
     ax2.set_title("(b) Calls in one hour: Poisson(3) and the\nBinomial it approximates")
     ax2.set_xlabel("calls in the hour $k$"); ax2.set_ylabel("$P(N = k)$")
@@ -247,7 +247,7 @@ def fig_exponential_hazard():
                Line2D([], [], color="k", ls=":", lw=1.4, label=f"90th percentile {p90:.1f}"),
                Patch(fc="C0", alpha=0.55, label=f"$P(2 < T < 4) = {strip:.3f}$"),
                Patch(fc="C3", alpha=0.3, hatch="////", label=f"$P(T > 5) = e^{{-1}} = {p5:.3f}$,\nalso $P(T > 10 \\mid T > 5)$")]
-    ax1.legend(handles=handles, loc="upper right", fontsize=8.5, handlelength=1.5, borderaxespad=0.3)
+    ax1.legend(handles=handles, loc="upper right", fontsize=8.5, handlelength=1.5, borderaxespad=0.3, framealpha=1)
     ax1.set_xlim(0, 25); ax1.set_ylim(0, 0.21)
     ax1.set_title("(a) Waiting for a bus: Exponential,\n$\\lambda = 0.2$ per minute")
     ax1.set_xlabel("wait $t$ (minutes)"); ax1.set_ylabel("density (per minute)")
@@ -283,7 +283,7 @@ def fig_exponential_hazard():
     ax3.plot(age, hazard(wear, age), color="C3", lw=2, ls="--")
     ax3.plot(age, hazard(infant, age), color="C2", lw=2, ls=":")
     boxed(ax3, (15, 0.2), "Exponential: constant 0.2\n(electronics in useful life)", color="C0", offset=(-4, 5), ha="right", va="bottom", fontsize=8.5)
-    boxed(ax3, (15, 0.40), "rising (Weibull, shape 2):\nwear-out, tyres, bearings", color="C3", offset=(-4, 0), ha="right", va="center", fontsize=8.5)
+    boxed(ax3, (15, 0.43), "rising (Weibull,\nshape 2): wear-out,\ntyres, bearings", color="C3", offset=(-4, 0), ha="right", va="center", fontsize=8.5)
     boxed(ax3, (15, 0.135), "falling (shape 0.5):\ninfant mortality", color=DARK_GREEN, offset=(-4, 0), ha="right", va="center", fontsize=8.5)
     ax3.set_xlim(0, 15); ax3.set_ylim(0, 0.9)
     ax3.set_title("(c) Hazard $h(t) = f(t)/P(T > t)$:\nflat only for the Exponential")
@@ -341,9 +341,9 @@ def fig_normal_lognormal():
     ax2.fill_between(xk, g, where=xk >= 100, color="C3", alpha=0.35, hatch="////", lw=0)
     ax2.plot(xk, g, color="C0", lw=2)
     for v, col, ls, ylab, txt, ha, dx in [
-        (mode_y / 1000, "C2", ":", 0.0252, f"mode $e^{{\\mu - \\sigma^2}}$ = {mode_y:,.0f}", "left", 3),
+        (mode_y / 1000, "C2", ":", 0.0252, f"mode $\\exp(\\mu - \\sigma^2)$ = {mode_y:,.0f}", "left", 3),
         (50, "k", "--", 0.0232, "median $e^\\mu$ = 50,000", "left", 3),
-        (mean_y / 1000, "C3", "-", 0.0205, f"mean $e^{{\\mu + \\sigma^2/2}}$ = {mean_y:,.0f}\n(not $e^\\mu$)", "left", 3)]:
+        (mean_y / 1000, "C3", "-", 0.0205, f"mean $\\exp(\\mu + \\sigma^2/2)$ = {mean_y:,.0f}\n(not $e^\\mu$)", "left", 3)]:
         ax2.plot([v, v], [0, ylab], color=col, ls=ls, lw=1.5, zorder=4)
         col_txt = DARK_GREEN if col == "C2" else col
         boxed(ax2, (v, ylab), txt, color=col_txt, offset=(dx, 0), ha=ha, va="top", fontsize=9)
@@ -380,7 +380,10 @@ def fig_tails():
     leader(ax1, (10, pareto.sf(10)), (13, 0.2), f"$10^{{-1.5}} = {pareto.sf(10):.3f}$", color="C3", va="bottom")
     label(ax1, (100, pareto.sf(100)), f"$100^{{-1.5}} = {pareto.sf(100):.3f}$", color="C3", offset=(-4, -5), ha="right", va="top", fontsize=9)
     ax1.plot([5, 5], [p5, markov], color="k", lw=1.1, marker="_", ms=7, zorder=5)
-    leader(ax1, (5, 0.03), (11, 2.2e-5), f"at $x = 5$: Markov $\\leq {markov:g}$,\ntruth $e^{{-5}} = {p5:.4f}$,\n{ratio:.0f} times smaller", fontsize=8.5, va="bottom")
+    # the leader joins the note's top-left corner (relpos), away from the red 100^-1.5 label
+    ax1.annotate(f"at $x = 5$: Markov bound {markov:g},\ntruth $e^{{-5}} = {p5:.4f}$,\n{ratio:.0f} times smaller", (5, 0.03),
+                 xytext=(12, 2.2e-5), color="k", fontsize=8.5, ha="left", va="bottom", bbox=WHITE_BOX, zorder=6,
+                 arrowprops=dict(arrowstyle="-", color="k", lw=0.8, relpos=(0, 1), shrinkA=0, shrinkB=1))
     ax1.set_xlim(1, 1000); ax1.set_ylim(1e-7, 1.5)
     ax1.legend(loc="lower right", fontsize=8.5, handlelength=2.2, borderaxespad=0.3)
     ax1.set_title("(a) Survival on log-log axes: a power law is a\nstraight line, light tails bend down and vanish")
@@ -441,7 +444,7 @@ def fig_lln_dilution():
     ax1.semilogx(nn, path, color="C3", lw=2.4, zorder=5)
     ax1.plot([100, 1000], [0.60, 0.51], "o", color="C3", ms=6, zorder=6)
     boxed(ax1, (100, 0.60), "60/100", color="C3", offset=(8, 9), ha="center", fontsize=9)
-    leader(ax1, (1000, 0.51), (1300, 0.625), "510/1000", color="C3", ha="center")
+    leader(ax1, (1000, 0.51), (3000, 0.6), "510/1000", color="C3", ha="left")    # in the empty space above the converged bands
     ax1.plot([n_clt, n_all], [0.51, 0.51], "o", mfc="white", mec="k", ms=5, zorder=6, clip_on=False)
     handles = [Line2D([], [], color="C0", lw=1, label="four simulated runs (seed 8)"),
                Line2D([], [], color="C3", lw=2.4, label="60 heads in 100, then exactly half"),
@@ -516,7 +519,7 @@ def fig_clt_speed():
     check(sk_exp / np.sqrt(30), 0.37, 5e-3); check(sk_b / np.sqrt(30), 1.80, 5e-3)
     check(sk_exp / np.sqrt(400), 0.1, 1e-12)
     n_b01 = check((sk_b / 0.1) ** 2, 9_700, 5)
-    n_b03 = check((sk_b / 0.3) ** 2, 1_000, 80)                 # "roughly 1,000" in self-assessment 7
+    n_b03 = check((sk_b / 0.3) ** 2, 1_080, 5)                  # "about 1,080" in self-assessment 7
 
     fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(10, 4.0))
 
@@ -542,7 +545,8 @@ def fig_clt_speed():
     N = stats.norm(mu, sd)
     below = N.cdf(0)
     x = np.linspace(-2, 4, 500)
-    ax2.fill_between(x, N.pdf(x), where=x <= 0, color="C0", alpha=0.3, hatch="////", lw=0, zorder=3)
+    # zorder 1.8: above the grid (1.5), below the bars (2), so the k = 0 bar stays solid
+    ax2.fill_between(x, N.pdf(x), where=x <= 0, color="C0", alpha=0.3, hatch="////", lw=0, zorder=1.8)
     ax2.bar(k, B.pmf(k), width=0.42, color="C3", alpha=0.85, zorder=2, label="Binomial(30, 0.01)")
     ax2.plot(x, N.pdf(x), color="C0", lw=2, zorder=4, label=f"CLT bell $\\mathcal{{N}}({mu:g}, {sd:.3f}^2)$")
     for j, v in zip(k[:3], B.pmf(k[:3])):
@@ -633,14 +637,11 @@ def fig_monte_carlo():
     pts = [1e4, 1e6, 1e8]
     ax2.plot(pts, sg / np.sqrt(pts), "o", color="C0", ms=6, zorder=5)
     for pv, txt in zip(pts, ["0.002", "0.0002", "0.00002"]):
-        if pv < 1e8:
-            label(ax2, (pv, sg / np.sqrt(pv)), txt, color="C0", offset=(7, 4), fontsize=9)
-        else:                                                   # up and to the left, where the line leaves room; a leader names its marker
-            ax2.annotate(txt, (pv, sg / np.sqrt(pv)), textcoords="offset points", xytext=(-2, 20), color="C0", fontsize=9, ha="right", va="bottom",
-                         arrowprops=dict(arrowstyle="-", color="C0", lw=0.8, relpos=(1, 0), shrinkA=0, shrinkB=3))
+        label(ax2, (pv, sg / np.sqrt(pv)), txt, color="C0", offset=(7, 4), fontsize=9)
     ns = list(runs)
     ax2.plot(ns, [abs(runs[k] - I) for k in ns], "D", mfc="white", mec="k", ms=5, zorder=6, label="actual error of one run (seed 8)")
-    ax2.set_xlim(60, 2e8); ax2.set_ylim(1e-6, 8)
+    ax2.set_xlim(60, 1.5e10); ax2.set_ylim(1e-6, 8)             # room right of n = 10^8 for its label
+    ax2.set_xticks([1e2, 1e4, 1e6, 1e8])
     ax2.legend(loc="upper right", fontsize=8.5, handlelength=1.8, borderaxespad=0.3)
     ax2.set_title("(b) The error falls like $1/\\sqrt{n}$, not $1/n$:\none more decimal, 100 times the samples")
     ax2.set_xlabel("samples $n$ (log scale)"); ax2.set_ylabel("standard error (log scale)")

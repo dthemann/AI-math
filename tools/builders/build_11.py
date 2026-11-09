@@ -131,6 +131,10 @@ nll_poisson = lambda log_lam, x: -np.sum(x * log_lam - np.exp(log_lam) - special
 res_p = optimize.minimize(nll_poisson, x0=[0.0], args=(calls,), method="BFGS")
 print(f"numeric Poisson MLE: lambda = {np.exp(res_p.x[0]):.4f}   (closed form {calls.mean():.4f})")
 
+nll_exponential = lambda log_lam, x: -np.sum(log_lam - np.exp(log_lam) * x)   # -(n log lambda - lambda * sum x)
+res_e = optimize.minimize(nll_exponential, x0=[0.0], args=(repair,), method="BFGS")
+print(f"numeric Exponential MLE: lambda = {np.exp(res_e.x[0]):.4f}   (closed form {1/repair.mean():.4f})")
+
 # the bias of the variance MLE, seen by simulation
 sims = rng.normal(0, 1, size=(20_000, 5))
 print(f"\nE[sigma^2_hat] for n = 5 and sigma^2 = 1: simulated {sims.var(axis=1).mean():.4f}   theory (n-1)/n = {4/5:.4f}")
@@ -807,7 +811,7 @@ postA, postB = stats.beta(1 + kA, 1 + nA - kA), stats.beta(1 + kB, 1 + nB - kB)
 S = 400_000
 pA, pB = postA.rvs(S, random_state=rng), postB.rvs(S, random_state=rng)
 prob_B_better = np.mean(pB > pA)
-loss_choose_B = np.mean(np.maximum(pA - pB, 0))     # conversion forgone if B is actually worse
+loss_choose_B = np.mean(np.maximum(pA - pB, 0))     # conversion forgone, averaged over all draws (0 where B is better)
 loss_choose_A = np.mean(np.maximum(pB - pA, 0))
 
 print(f"posterior means: A {postA.mean():.4f}, B {postB.mean():.4f};  posterior sds: A {postA.std():.4f}, B {postB.std():.4f}")
@@ -842,10 +846,11 @@ nb.md(r"""
 Both analyses are correct and they answer different questions. The posterior says: B is better with
 probability 0.97, and the expected loss of shipping it, averaged over all outcomes (zero when B really is
 better), is 0.008 percentage points, roughly 160 times smaller than the expected loss of keeping A. If B does
-turn out worse, it is worse by about 0.25 points on average. The $z$-test says the data would be this extreme 6% of
+turn out worse, it is worse by about 0.25 points on average in this run (0.26 by exact integration, the value
+the guide quotes; the gap is Monte Carlo noise). The $z$-test says the data would be this extreme 6% of
 the time if the rates were equal — not below 5%, so by that rule you would not reject equality. A decision
-maker who needs to choose *now* wants the first pair of numbers; [Module 12](../12-hypothesis-testing-and-experiments/README.md)
-explains when and why the second matters.
+maker who needs to choose *now* wants the posterior probability and the expected losses; [Module 12](../12-hypothesis-testing-and-experiments/README.md)
+explains when and why the $p$-value matters.
 
 **Try it yourself:** multiply all four counts by 4 (same rates, four times the traffic). What happens to
 $P(B > A)$, to the expected loss, and to the $p$-value?
@@ -896,8 +901,10 @@ def run(solution_src: str, extra_src: str = "") -> dict:
 ex = ExerciseSet(
     "Module 11 — Exercises",
     intro_md=r"""
-These exercises follow the order of the concept guide: the likelihood and analytic MLEs, Fisher information,
-numerical MLE, loss functions as negative log-likelihoods, conjugate posteriors, MAP as regularisation, the
+These exercises broadly follow the order of the concept guide (Fisher information comes before the numerical
+MLE here, and the conceptual question on credible versus confidence intervals, from Section 6, comes after
+MAP): the likelihood and analytic MLEs, Fisher information, numerical MLE, loss functions as negative
+log-likelihoods, conjugate posteriors, MAP as regularisation, credible versus confidence intervals, the
 posterior predictive, Bayesian A/B testing, and finally empirical-Bayes shrinkage. Several checks compare
 your answer against a *hidden* value, so derive carefully rather than guessing.
 """,

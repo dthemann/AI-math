@@ -6,7 +6,8 @@ the guide, recomputed here and checked against the value the guide prints, so
 picture and text agree exactly. Only two things are random, both with fixed
 seeds: the sideways jitter of the dots in paired-vs-unpaired and the six null
 walks in peeking. The false-positive rates and boundaries in peeking are not
-simulated: they come from an exact recursion over the looks.
+simulated: they come from a numerical recursion over the looks (on a fine grid,
+accurate to better than 0.001).
 
     python tools/builders/figures_12.py                     # (re)write every figure
     python tools/builders/figures_12.py peeking             # only the named figure(s)
@@ -141,9 +142,10 @@ def fig_p_value_and_base_rate():
     half = np.linspace(x_obs - 0.5, x_obs, 30)
     ins.fill_between(half, stats.norm.pdf(half, mu, sd), color="C1", lw=0)
     ins.set_xlim(58.5, 63.5); ins.set_ylim(0, 0.0285)
-    ins.set_xticks([59.5, 61, 62, 63]); ins.set_xticklabels(["59.5", "61", "62", "63"], fontsize=7.5)
+    ins.set_xticks([59.5, 60, 61, 62, 63]); ins.set_xticklabels(["59.5", "60", "61", "62", "63"], fontsize=8)
+    ins.get_xticklabels()[0].set_ha("right")                    # 59.5 and 60 are close: 59.5 ends at its tick
     ins.tick_params(axis="x", pad=1.5, length=2)
-    ins.set_xlabel("number of heads", fontsize=7.5, labelpad=1)
+    ins.set_xlabel("number of heads", fontsize=8, labelpad=1)
     ins.set_yticks([]); ins.grid(False)
     ins.set_title(f"zoom near {x_obs}", fontsize=8.5, pad=2.5)
     leader(ins, (59.75, 0.0085), (62.0, 0.0215), "half a bar\nlost if the\ntail starts\nat 60", fontsize=8)
@@ -167,9 +169,9 @@ def fig_p_value_and_base_rate():
     ax2.text(real + null / 2, 0, f"{null:.0f} do nothing", ha="center", va="center", fontsize=9.5)
     leader(ax2, (real / 2, -h / 2), (real / 2 + 12, -0.46), f"{real:.0f} real", color="C0", fontsize=9.5, ha="left")
     ax2.text(real + fa + quiet / 2, 1, f"{quiet:.0f} correctly quiet", ha="center", va="center", fontsize=9.5)
-    leader(ax2, (miss / 2, 1 - h / 2), (112, 0.53), f"{miss:.0f} missed", color="C0", fontsize=9, card=True)
-    leader(ax2, (miss + det / 2, 1 - h / 2), (336, 0.53), f"{det:.0f} detected", color=DARK_GREEN, fontsize=9, card=True)
-    leader(ax2, (real + fa / 2, 1 - h / 2), (610, 0.53), f"{fa:.0f} false alarms", color="C3", fontsize=9, card=True)
+    leader(ax2, (miss / 2, 1 - h / 2), (215, 0.53), f"{miss:.0f} missed", color="C0", fontsize=9, card=True)
+    leader(ax2, (miss + det / 2, 1 - h / 2), (480, 0.53), f"{det:.0f} detected", color=DARK_GREEN, fontsize=9, card=True)
+    leader(ax2, (real + fa / 2, 1 - h / 2), (810, 0.53), f"{fa:.0f} false alarms", color="C3", fontsize=9, card=True)
     ax2.text(frac_real * total / 2, 2, f"{det:.0f} real ({frac_real:.0%})", ha="center", va="center", fontsize=9.5,
              color="white", fontweight="bold")
     ax2.text((1 + frac_real) * total / 2, 2, f"{fa:.0f} false ({1 - frac_real:.0%})", ha="center", va="center",
@@ -270,7 +272,7 @@ def fig_paired_vs_unpaired():
     welch = stats.ttest_ind(before, after, equal_var=False)
     t_u, p_u = check(welch.statistic, 0.89, 5e-3), check(welch.pvalue, 0.40, 5e-3)
     s_b, s_a = before.std(ddof=1), after.std(ddof=1)
-    check(s_b, 2.9, 0.05)                                       # "the machine-to-machine spread (about 2.9 minutes)"
+    check(s_b, 2.9, 0.05); check(s_a, 2.2, 0.05)                # "a standard deviation of 2.9 minutes before the change and 2.2 after"
     se_b, se_a = s_b / np.sqrt(6), s_a / np.sqrt(6)
     se_u = check(np.hypot(se_b, se_a), dbar / t_u, 1e-9)
     check(np.corrcoef(before, after)[0, 1], 0.98, 5e-3)
@@ -278,14 +280,15 @@ def fig_paired_vs_unpaired():
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4.3), sharey=True)
 
     # (a) each machine against itself
-    for b, a, ch in zip(before, after, -d):
+    for b, a, ch in zip(before, after, d):                      # the saving, before minus after, as in the guide
         ax1.plot([0, 1], [b, a], "-o", color="C0", lw=1.6, ms=5.5)
-        label(ax1, (1, a), minus(f"{ch:+.1f}"), offset=(8, 0), va="center", fontsize=9.5)
-    label(ax1, (1, 34.9), "change\n(minutes)", offset=(8, 0), va="center", fontsize=9, color=GREY_TEXT)
+        label(ax1, (1, a), f"{ch:.1f}", offset=(8, 0), va="center", fontsize=9.5)
+    label(ax1, (1, 34.9), "saving\n(minutes)", offset=(8, 0), va="center", fontsize=9, color=GREY_TEXT)
     ax1.annotate("", xy=(-0.2, before.max()), xytext=(-0.2, before.min()),
                  arrowprops=dict(arrowstyle="<->", color=GREY_TEXT, lw=1.1, shrinkA=0, shrinkB=0))
-    ax1.text(-0.235, (before.max() + before.min()) / 2, f"between machines: sd about {s_b:.1f}", rotation=90, ha="right",
-             va="center", fontsize=9, color=GREY_TEXT)
+    span = check(before.max() - before.min(), 7.4, 1e-9)        # the caption's "from 27.8 to 35.2 minutes"
+    ax1.text(-0.235, (before.max() + before.min()) / 2, f"between machines: range {span:.1f}, sd {s_b:.1f}", rotation=90,
+             ha="right", va="center", fontsize=9, color=GREY_TEXT)
     ax1.set_xlim(-0.4, 1.6); ax1.set_ylim(26.5, 36)
     ax1.set_xticks([0, 1]); ax1.set_xticklabels(["before", "after"])
     ax1.grid(axis="x", visible=False)
@@ -343,8 +346,8 @@ def fig_permutation_exact():
                 ax1.plot(v, y, "o", mfc="white", mec="C3", mew=2, ms=10, zorder=4)
             else:
                 ax1.plot(v, y, "o", color="C0", ms=10, alpha=0.8, zorder=3)
-    leader(ax1, (t_obs, 1.09), (2.6, 2.78), f"observed split, {t_obs:.2f}:\n{{12, 15, 11}} vs {{9, 8, 10}}", color="C3", fontsize=9.5)
-    leader(ax1, (-t_obs, 1.09), (-2.6, 2.78), minus(f"its mirror image, -{t_obs:.2f}:\n") + "{9, 8, 10} vs {12, 15, 11}", color="C3", fontsize=9.5)
+    leader(ax1, (t_obs, 1.09), (2.4, 2.78), f"observed split, {t_obs:.2f}:\n{{12, 15, 11}} vs {{9, 8, 10}}", color="C3", fontsize=9.5)
+    leader(ax1, (-t_obs, 1.09), (-2.4, 2.78), minus(f"its mirror image, -{t_obs:.2f}:\n") + "{9, 8, 10} vs {12, 15, 11}", color="C3", fontsize=9.5)
     ax1.set_xlim(-4.3, 4.3); ax1.set_ylim(0.3, 3.3)
     ax1.set_yticks([1, 2]); ax1.grid(axis="y", visible=False)
     ax1.set_title(f"(a) Difference of means for all {len(diffs)} splits: only {len(values)} values occur;\n"
@@ -362,15 +365,19 @@ def fig_permutation_exact():
         ax2.annotate(f"{p:.3f}" if p >= 0.1 else f"{p:.3g}", (n, p), textcoords="offset points", xytext=(0, -3),
                      ha="center", va="top", fontsize=8.5)
     ax2.axhline(0.05, color="k", ls="--", lw=1.2)
-    label(ax2, (1.5, 0.05), "$\\alpha = 0.05$", offset=(1, 2), ha="left", fontsize=9.5)
+    label(ax2, (1.5, 0.05), "$\\alpha = 0.05$", offset=(1, -2), ha="left", va="top", fontsize=9.5)   # under the line, apart from the 0.100
     leader(ax2, (3, 0.058), (2.72, 0.0065), f"worked example:\n$n = 3$, $p = 2/{len(diffs)}$", color="C3", fontsize=9)
     ax2.set_yscale("log")
-    ax2.set_xlim(1.45, 8.55); ax2.set_ylim(5e-5, 1)
+    ax2.set_xlim(1.45, 8.7); ax2.set_ylim(5e-5, 1)                # room for the 0.000155 under the last bar
     ax2.set_xticks(ns)
     ax2.grid(axis="x", visible=False)
     ax2.legend(handles=[Patch(fc="C3", alpha=0.75, hatch="///", ec="white", lw=0, label="cannot reach 0.05"),
                         Patch(fc="C2", alpha=0.75, label="can reach 0.05")], loc="lower left", fontsize=9)
-    ax2.set_title("(b) How low a two-sided $p$ can reach:\n$2/\\binom{2n}{n}$, which limits every permutation test")
+    # \genfrac with style 0 (display) draws the binomial at full text size (\binom would shrink 2n and n to script
+    # size). It sits on the first line: on the last line it reaches further below the baseline than the 6-pt title
+    # pad, and matplotlib lifts the title only until it touches the top spine, right on the bars at p = 1.
+    ax2.set_title("(b) How low a two-sided $p$ can reach: $2\\,/\\genfrac{(}{)}{0}{0}{2n}{n}$,\n"
+                  "a floor that limits every permutation test")
     ax2.set_xlabel("observations per group $n$ (equal groups)")
     ax2.set_ylabel("attainable $p$-values (log scale)")
     fig.tight_layout()
@@ -414,7 +421,8 @@ def fig_ci_test_duality():
     ax1.text(theta, 2.75, minus(f"95% CI [{lo95:.2f}, {hi95:.2f}]"), color="C0", ha="center", va="center", fontsize=10)
     ax1.text(theta, 2.4, minus(f"90% CI [{lo90:.2f}, {hi90:.2f}]"), color=DARK_GREEN, ha="center", va="center", fontsize=10)
     ax1.plot(0, z_obs, "o", color="C3", ms=7, zorder=5)
-    boxed(ax1, (0, z_obs), f"$\\theta_0 = 0$: $z = {z_obs:.3f}$,\nnot rejected", color="C3", offset=(-9, 0), ha="right", fontsize=10)
+    # far enough left that the card clears the V's left arm; not lower, or it would cover the "rejected at 5%" note
+    boxed(ax1, (0, z_obs), f"$\\theta_0 = 0$: $z = {z_obs:.3f}$,\nnot rejected", color="C3", offset=(-15, 0), ha="right", fontsize=10)
     for x in (-1.82, 2.82):
         ax1.text(x, 0.17, "rejected\nat 5%", color=GREY_TEXT, ha="center", va="center", fontsize=9)
     ax1.set_xlim(-2.5, 3.5); ax1.set_ylim(0, 3.5)
@@ -431,7 +439,8 @@ def fig_ci_test_duality():
         ax2.plot([l90, h90], [y, y], color=col, lw=5.5, solid_capstyle="butt")
         ax2.plot(theta, y, "o", color="k", ms=6.5, zorder=5)
         boxed(ax2, (0.5, y - 0.26), verdict, color=tcol, fontsize=9.5)
-        label(ax2, (0.5, y + 0.1), minus(f"90% [{l90:.2f}, {h90:.2f}]"), color=tcol, offset=(0, -2), ha="center", va="top", fontsize=9.5)
+        # anchored just right of the zero line, so the line cannot run through the label or touch its minus sign
+        label(ax2, (0.12, y + 0.1), minus(f"90% [{l90:.2f}, {h90:.2f}]"), color=tcol, offset=(0, -2), ha="left", va="top", fontsize=9.5)
     boxed(ax2, (0, -0.62), f"margin $\\pm\\Delta = \\pm {margin:g}$", color=DARK_GREEN, fontsize=9.5)
     ax2.set_xlim(-4, 5); ax2.set_ylim(1.45, -0.8)
     ax2.set_yticks([0, 1]); ax2.set_yticklabels([f"SE = {se:.1f}", f"SE = {se2:.1f}"])
@@ -474,7 +483,9 @@ def fig_multiple_comparisons():
     ymax = 0.0665
     xs = np.array([0.5, 10.5])
     ax1.plot(xs, q * xs / m, color="C2", lw=2)
-    ax1.step(i, holm, where="mid", color="C1", ls="--", lw=1.8)
+    # each Holm threshold is a tread from rank i to i + 1 with the risers at whole ranks, so the staircase touches
+    # the BH line only at ranks 1 and 10 and never rises above it
+    ax1.step(np.r_[i, 10.5], np.r_[holm, holm[-1]], where="post", color="C1", ls="--", lw=1.8)
     ax1.axhline(bonf, color="C1", ls=":", lw=1.8)
     ax1.axhline(q, color=GREY, lw=1.2)
     ax1.plot(i[:k], p[:k], "o", color="C2", ms=7, mec="k", mew=0.7, zorder=5, label="rejected by BH")
@@ -486,7 +497,7 @@ def fig_multiple_comparisons():
     label(ax1, (6.55, ymax - 0.0028), "off the scale:", offset=(0, -6), ha="right", va="top", fontsize=8.5)
     ax1.text(8.1, 0.0405 + 0.0012, "BH: $0.05\\,i/10$", color=DARK_GREEN, rotation=np.degrees(np.arctan(q / m)), ha="center",
              va="bottom", fontsize=9.5, rotation_mode="anchor", transform_rotates_text=True)
-    ax1.text(10.35, 0.0108, "Holm: $0.05/(11 - i)$", color=DARK_ORANGE, ha="right", va="center", fontsize=9.5)
+    ax1.text(10.35, 0.0103, "Holm: $0.05/(11 - i)$", color=DARK_ORANGE, ha="right", va="center", fontsize=9.5)
     ax1.text(10.35, bonf + 0.0005, "Bonferroni: $0.05/10$", color=DARK_ORANGE, ha="right", va="bottom", fontsize=9.5)
     ax1.text(0.6, q + 0.0005, "uncorrected: $0.05$", color=GREY_TEXT, ha="left", va="bottom", fontsize=9.5)
     leader(ax1, (2, p[1] + 0.0007), (1.95, 0.0255), f"$p_{{(2)}} = {p[1]:.3f} > {bh[1]:.3f}$,\nyet swept in by BH", fontsize=9.5)
@@ -551,7 +562,7 @@ def fig_peeking():
         ax1.axhline(s * z_a, color="k", ls="--", lw=1.1)
         ax1.axhline(s * poc[20], color="C2", ls=":", lw=1.8)
     label(ax1, (20.3, z_a), "$\\pm 1.96$", offset=(0, 2), ha="right", fontsize=9)
-    ax1.text(5.1, 2.3, "circled: naive test stops", va="center", fontsize=8.5)
+    ax1.text(5.6, 2.3, "circled: naive test stops", va="center", fontsize=8.5)    # starts clear of the look-5 dot at Z = 2.09
     label(ax1, (20.3, poc[20]), f"Pocock $\\pm {poc[20]:.2f}$ for $K = 20$", color=DARK_GREEN, offset=(0, 2), ha="right", fontsize=9)
     ax1.set_xlim(0.5, 20.5); ax1.set_ylim(-3.6, 3.6)
     ax1.set_xticks([1, 5, 10, 15, 20])
@@ -562,7 +573,10 @@ def fig_peeking():
     ax2.plot(Ks, fpr, "-o", color="C3", lw=1.8, ms=6, label="stop at first $|Z_k| > 1.96$")
     ax2.plot(Ks, fpr_poc, "--s", color="C2", lw=1.6, ms=5, label="Pocock boundary per $K$")
     for K, v in zip(Ks, fpr):
-        label(ax2, (K, v), f"{v:.2f}", color="C3", offset=(-3, 5) if K > 1 else (4, 6), ha="right" if K > 1 else "center", fontsize=9.5)
+        if K > 1:
+            label(ax2, (K, v), f"{v:.2f}", color="C3", offset=(-3, 5), ha="right", fontsize=9.5)
+        else:   # below-right, under the dashed Pocock line: clear of the spine, the 0.08 label and the segment to K = 2
+            label(ax2, (K, v), f"{v:.2f}", color="C3", offset=(3, -6), ha="left", va="top", fontsize=9.5)
     ax2.set_xscale("log")
     ax2.set_xticks(Ks); ax2.set_xticklabels([str(K) for K in Ks]); ax2.minorticks_off()
     ax2.set_xlim(0.8, 65); ax2.set_ylim(0, 0.42)
@@ -614,6 +628,8 @@ def fig_model_comparison():
     ax1.bar(k[extreme], pmf[extreme], width=0.85, color="C3", alpha=0.9)
     ax1.axvline(c, ymax=0.3, color="C3", ls="--", lw=1.2)
     ax1.axvline(b, ymax=0.3, color="C3", ls="--", lw=1.2)
+    ax1.text(c - 0.3, 0.072, f"observed: {c}", color="C3", ha="right", va="center", fontsize=9)
+    ax1.text(b + 0.3, 0.072, f"as extreme: {b}", color="C3", ha="left", va="center", fontsize=9)
     ax1.text(-0.4, 0.235, f"observed: B alone right on\n$c = {c}$, A alone right on $b = {b}$;\n"
              f"exact two-sided $p = {p_exact:.3f}$;\n$\\chi^2 = {chi2:.2f}$, $p = {p_chi:.3f}$", ha="left", va="top", fontsize=9, linespacing=1.3)
     ax1.text(20.4, 0.235, "the 980 examples both\nmodels get right or both\nget wrong carry no\ninformation about\nthe difference", ha="right", va="top", fontsize=9, linespacing=1.3, color=GREY_TEXT)
@@ -630,10 +646,11 @@ def fig_model_comparison():
     ax2.plot(j, j_eff(j, 1 / 4), color="C1", lw=2)
     ax2.plot(J, worth, "o", color="C0", ms=7, zorder=5)
     label(ax2, (J, worth), f"$J = {J}$: worth {worth:.1f}", color="C0", offset=(3, -7), ha="left", va="top", fontsize=9.5)
-    label(ax2, (1000, 9), "10-fold: $n_{\\mathrm{test}}/n_{\\mathrm{train}} = 1/9$, ceiling 9", color="C0", offset=(0, 3), ha="right", fontsize=9.5)
-    label(ax2, (1000, 4), "5-fold: ratio $1/4$, ceiling 4", color=DARK_ORANGE, offset=(0, 3), ha="right", fontsize=9.5)
+    # the right-aligned texts end a few points short of the right spine at J = 1000
+    label(ax2, (1000, 9), "10-fold: ratio $1/9$, ceiling 9", color="C0", offset=(-5, 3), ha="right", fontsize=9.5)
+    label(ax2, (1000, 4), "5-fold: ratio $1/4$, ceiling 4", color=DARK_ORANGE, offset=(-5, 3), ha="right", fontsize=9.5)
     ax2.text(13.5, 11.3, "naive: $J$ independent differences", color=GREY_TEXT, va="center", fontsize=9.5)
-    ax2.text(1000, 1.1, "$J_{\\mathrm{eff}} = 1/(1/J + n_{\\mathrm{test}}/n_{\\mathrm{train}})$", ha="right", va="center", fontsize=11)
+    ax2.text(900, 1.1, "$J_{\\mathrm{eff}} = 1/(1/J + n_{\\mathrm{test}}/n_{\\mathrm{train}})$", ha="right", va="center", fontsize=11)
     ax2.set_xscale("log")
     ax2.set_xticks([1, 10, 100, 1000]); ax2.set_xticklabels(["1", "10", "100", "1000"])
     ax2.set_xlim(1, 1000); ax2.set_ylim(0, 12)

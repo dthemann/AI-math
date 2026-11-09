@@ -5,7 +5,7 @@ build_18.py — generates lesson.ipynb, exercises.ipynb and solutions.ipynb for
 
 Run from the repository root:
 
-    python3 _authoring/builders/build_18.py
+    python3 tools/builders/build_18.py
     python3 tools/run_notebooks.py part-6-deep-learning-and-modern-ai/18-sampling-mcmc-and-generative-models
 
 All hidden answers are computed here by *executing* the reference solutions and hashing

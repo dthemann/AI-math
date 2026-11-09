@@ -1104,7 +1104,7 @@ L 259.93001 28.52751
 L 267.518953 12.496363 
 L 273.715059 -1 
 L 273.715059 -1 
-" clip-path="url(#pfbe9d9bbfb)" style="fill: none; stroke-dasharray: 6.66,2.88; stroke-dashoffset: 0; stroke: #ff7f0e; stroke-width: 1.8"/>
+" clip-path="url(#pfbe9d9bbfb)" style="fill: none; stroke-dasharray: 6.66,2.88; stroke-dashoffset: 0; stroke: #d62728; stroke-width: 1.8"/>
    </g>
    <g id="line2d_33">
     <path d="M 42.127344 132.969999 
@@ -1735,7 +1735,7 @@ z
      <path d="M 49.777344 47.57 
 L 58.277344 47.57 
 L 66.777344 47.57 
-" style="fill: none; stroke-dasharray: 6.66,2.88; stroke-dashoffset: 0; stroke: #ff7f0e; stroke-width: 1.8"/>
+" style="fill: none; stroke-dasharray: 6.66,2.88; stroke-dashoffset: 0; stroke: #d62728; stroke-width: 1.8"/>
     </g>
     <g id="text_20">
      <!-- penalty $\lambda w^2$, $\lambda$ = 25 -->

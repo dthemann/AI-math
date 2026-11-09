@@ -4072,13 +4072,13 @@ Q 618.658286 97.676452 607.29515 91.647712
     </g>
    </g>
    <g id="patch_20">
-    <path d="M 658.300508 82.860387 
-Q 660.808396 78.764676 663.316285 74.668964 
+    <path d="M 661.045364 83.675617 
+Q 662.491585 79.31732 663.937805 74.959023 
 " style="fill: none; stroke: #b35806; stroke-width: 0.8; stroke-linecap: round"/>
    </g>
    <g id="text_51">
     <!-- n = 500: 0.93 -->
-    <g style="fill: #b35806" transform="translate(622.237618 93.404507) scale(0.09 -0.09)">
+    <g style="fill: #b35806" transform="translate(627.221687 94.408221) scale(0.09 -0.09)">
      <use xlink:href="#DejaVuSans-51"/>
      <use xlink:href="#DejaVuSans-3" transform="translate(63.375 0)"/>
      <use xlink:href="#DejaVuSans-20" transform="translate(95.15625 0)"/>

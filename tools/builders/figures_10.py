@@ -184,7 +184,7 @@ def fig_robust_statistics():
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4.0))
 
     # (a) dots on a strip, three location estimates, two spread brackets
-    ax1.plot(clean, np.full(9, 1.0), "o", color="C0", ms=7, zorder=4)
+    ax1.plot(clean, np.full(9, 1.0), "o", color="C0", ms=7, mec="white", mew=1.0, zorder=4)   # rims keep all nine countable
     ax1.annotate("", xy=(398, 1.0), xytext=(350, 1.0), arrowprops=dict(arrowstyle="-|>", color="C3", lw=2, shrinkA=0, shrinkB=0))
     boxed(ax1, (398, 1.0), "tenth value: 2400\n(off scale)", color="C3", offset=(0, -7), ha="right", va="top", fontsize=9)
     for xv, col, ls, y_top in [(median, "C2", "-", 1.53), (trim, "C1", "--", 1.32), (mean, "C3", "-", 1.53)]:
@@ -196,7 +196,9 @@ def fig_robust_statistics():
                               (median - smad, median + smad, 0.24, "C1", f"median ± 1.4826 × MAD = {median:g} ± {smad:.1f}")]:
         ax1.annotate("", xy=(hi, y), xytext=(lo, y), arrowprops=dict(arrowstyle="|-|", color=col, lw=2, shrinkA=0, shrinkB=0, mutation_scale=4))
         label(ax1, (hi, y), t, color=DARK_GREEN if col == "C2" else DARK_ORANGE, offset=(6, 0), va="center", fontsize=9)
-    ax1.text(398, -0.05, f"mean ± s = {mean:g} ± {s:.1f}: off the chart both ways", color="C3", ha="right", va="center", fontsize=9.5)
+    # the mean ± s band, [-327.5, 1091.5], cut off at both spines
+    ax1.annotate("", xy=(400, -0.1), xytext=(100, -0.1), arrowprops=dict(arrowstyle="<|-|>", color="C3", lw=2, shrinkA=0, shrinkB=0, mutation_scale=12))
+    ax1.text(398, 0.03, f"mean ± s = {mean:g} ± {s:.1f}: off the chart both ways", color="C3", ha="right", va="center", fontsize=9.5)
     ax1.set_xlim(100, 400); ax1.set_ylim(-0.2, 1.72)
     ax1.set_yticks([]); ax1.grid(axis="y", visible=False)
     ax1.set_title("(a) One cold-cache request: the mean lands\nbeyond nine of the ten values")
@@ -260,10 +262,10 @@ def fig_bias_variance_mse():
     ax1.bar(xpos, bias ** 2, bottom=var, width=0.62, color="C3", alpha=0.85, hatch="///", ec="white", lw=0, label="bias²")
     for i in xpos:
         label(ax1, (i, mse[i]), f"{mse[i]:.3f}", offset=(0, 2), ha="center", fontsize=10.5)
-        label(ax1, (i, mse[i]), "bias 0" if i == 0 else f"bias −{abs(bias[i]):.3f}", color="C3", offset=(0, 15), ha="center", fontsize=9)
+        label(ax1, (i, mse[i]), "bias 0" if i == 0 else f"bias −{abs(bias[i]):.3f}", color="C3", offset=(0, 15), ha="center", fontsize=8.5)
         boxed(ax1, (i, var[i] / 2), f"{var[i]:.3f}", fontsize=9.5)
     ax1.set_xticks(xpos); ax1.set_xticklabels(["n − 1 = 9\n(unbiased)", "n = 10", "n + 1 = 11"])
-    ax1.set_xlim(-0.5, 2.55); ax1.set_ylim(0, 0.33); ax1.grid(axis="x", visible=False)
+    ax1.set_xlim(-0.45, 2.45); ax1.set_ylim(0, 0.33); ax1.grid(axis="x", visible=False)
     ax1.legend(loc="upper center", ncol=2, fontsize=9, handlelength=1.4, columnspacing=1.0)
     ax1.set_title("(a) MSE = variance + bias²: the\nunbiased divisor is the worst")
     ax1.set_xlabel("divisor of the sum of squares\n(n = 10 draws, σ² = 1)"); ax1.set_ylabel("mean squared error")
@@ -326,7 +328,7 @@ def fig_standard_error():
     for sd, col, ls, lab in curves:
         ax1.plot(x, stats.norm.pdf(x, target, sd), color=col, ls=ls, lw=2, label=lab)
     for side in (x <= target - 2.5, x >= target + 2.5):
-        ax1.fill_between(x[side], stats.norm.pdf(x[side], target, se16), color="C2", alpha=0.45, lw=0)
+        ax1.fill_between(x[side], stats.norm.pdf(x[side], target, se16), color="C2", alpha=0.9, lw=0, zorder=3)
     ax1.axvline(target, color="k", ls="--", lw=1)
     label(ax1, (target, 0.43), "target 500", offset=(4, 0), va="center", fontsize=9.5)
     ax1.axvline(xbar, color="C3", lw=1.8)
@@ -381,7 +383,7 @@ def fig_coverage_t_vs_z():
         ax.vlines(i[~miss], (xb - half)[~miss], (xb + half)[~miss], color="C0", lw=1.3)
         ax.vlines(i[miss], (xb - half)[miss], (xb + half)[miss], color="C3", lw=2.6)
         ax.plot(i, xb, "o", color="k", ms=2.2, zorder=4)
-        ax.plot(i[miss], np.full(miss.sum(), 11.08), "v", color="C3", ms=5, zorder=4)   # shape as well as colour
+        ax.plot(i[miss], np.full(miss.sum(), 11.08), "v", color="C3", ms=6.5, mec="white", mew=0.5, zorder=4)   # shape as well as colour
         ax.axhline(mu, color="k", ls="--", lw=1.1)
         ax.set_xlim(0, 51); ax.set_ylim(8.5, 11.2); ax.set_yticks([9, 9.5, 10, 10.5, 11])
         ax.set_xlabel("sample number")
@@ -394,7 +396,7 @@ def fig_coverage_t_vs_z():
     assert (n_t, n_z) == (3, 7)
     check(50 * (1 - cover_z), 7.2, 0.05)
     handles = [Line2D([], [], color="C0", lw=1.5, label="contains μ = 10"),
-               Line2D([], [], color="C3", lw=2.6, marker="v", ms=5, label="misses μ")]
+               Line2D([], [], color="C3", lw=2.6, marker="v", ms=6.5, mec="white", mew=0.5, label="misses μ")]
     ax1.legend(handles=handles, loc="lower center", fontsize=8.5, ncol=2, handlelength=1.2, columnspacing=0.8)
     ax1.set_title(f"(a) Fifty 95% t-intervals (n = 4):\n{n_t} miss (2.5 expected)")
     ax2.set_title(f"(b) Same samples with z = 1.96:\n{n_z} miss (7.2 expected)")
@@ -502,7 +504,7 @@ def fig_wilson_vs_wald():
     label(ax3, (20, cw[10]), f"n = 20: {cw[10]:.2f}", color=DARK_ORANGE, offset=(7, -2), va="center", fontsize=9)
     ax3.annotate(f"n = 100: {cw[90]:.2f}", (100, cw[90]), xytext=(125, 0.815), color=DARK_ORANGE, fontsize=9, ha="left", va="center",
                  arrowprops=dict(arrowstyle="-", color=DARK_ORANGE, lw=0.8, shrinkB=3))
-    ax3.annotate(f"n = 500: {cw[490]:.2f}", (500, cw[490]), xytext=(160, 0.875), color=DARK_ORANGE, fontsize=9, ha="left", va="center",
+    ax3.annotate(f"n = 500: {cw[490]:.2f}", (500, cw[490]), xytext=(960, 0.872), color=DARK_ORANGE, fontsize=9, ha="right", va="center",
                  arrowprops=dict(arrowstyle="-", color=DARK_ORANGE, lw=0.8, shrinkB=3))
     ax3.set_xscale("log"); ax3.set_xlim(10, 1000); ax3.set_ylim(0.38, 1.04)
     log_xticks(ax3, [10, 20, 100, 1000])
@@ -654,7 +656,7 @@ def fig_paired_comparison():
     ax1.set_yticks([])
     ax1.tick_params(length=0)
     ax1.set_title(f"(a) Only the {n10 + n01} disagreements move\nthe difference; {n11 + n00} agreements do not")
-    ax1.set_xlabel("model A on the 1,000 questions"); ax1.set_ylabel("model B within each column (B right below)")
+    ax1.set_xlabel("model A on the 1,000 questions"); ax1.set_ylabel("model B: right (below), wrong (above)")
 
     # (b) the same gap, three SEs
     rows = [(2, unp, "C1", f"unpaired formula: SE {100 * unp:.2f}"), (1, sep, "C0", f"paired, {n10} vs {n01}: SE {100 * sep:.2f}"), (0, se2, "C2", f"if only 13 vs 2: SE {100 * se2:.2f}")]

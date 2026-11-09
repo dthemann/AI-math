@@ -216,8 +216,14 @@ nb.md(r"""
 
 Count the visitors until the first purchase ($p = 0.1$). The guide says $P(X = k) = 0.9^{k-1}\cdot 0.1$,
 $\mathbb{E}[X] = 10$, $\operatorname{Var}(X) = 90$, and — memorylessness — $P(X > 8 \mid X > 5) = P(X > 3) = 0.729$.
-We simulate the trials literally (keep drawing until a success), then the failures before the *third*
-success, whose variance far exceeds its mean: the over-dispersion signature.
+We do not loop over visitors: inverse-CDF sampling (Module 07) gives the trial of the first success in one
+line, $X = \lfloor \ln U/\ln 0.9 \rfloor + 1$ with $U \sim \text{Uniform}(0, 1)$ (the literal inverse of the
+CDF is $\lceil \ln(1 - U)/\ln 0.9 \rceil$; writing $U$ for $1 - U$, which is just as uniform, changes nothing,
+as for the Exponential in the guide's Figure 3(b), and $\lceil y \rceil = \lfloor y \rfloor + 1$ except at
+whole numbers $y$, which occur with probability 0). It has exactly the Geometric distribution, because
+$X > k$ happens precisely when $U \le 0.9^k$, so $P(X > k) = 0.9^k$; for example $U = 0.5$ gives
+$\ln 0.5/\ln 0.9 = 6.58$, hence $X = 7$, the median. The sum of three such draws without the $+1$ counts
+the failures before the *third* success, whose variance far exceeds its mean: the over-dispersion signature.
 """)
 
 nb.code(r"""
@@ -389,7 +395,8 @@ nb.md(r"""
 If $U \sim \text{Uniform}(0, 1)$ then $T = -\ln(U)/\lambda$ has $P(T > t) = P(U < e^{-\lambda t}) = e^{-\lambda t}$:
 it is $\text{Exponential}(\lambda)$. We sample this way (no `rng.exponential`), compare the histogram with
 $\lambda e^{-\lambda t}$, read off the median and 90th percentile, check memorylessness by filtering, and
-estimate the hazard rate $h(t) = f(t)/P(T > t)$ from the sample — it should be flat.
+estimate from the sample the chance that a wait still running at $t$ ends within the next minute, a one-minute
+version of the hazard rate $h(t) = f(t)/P(T > t)$ — it should be flat.
 """)
 
 nb.code(r"""
@@ -420,7 +427,12 @@ print(f"scipy: expon(scale=1/lam).ppf(0.9) = {stats.expon(scale=1/lam).ppf(0.9):
 
 nb.md(r"""
 The hazard plot is the real content: for an Exponential, the chance of the event in the next minute does
-not depend on how long you have already waited. Any lifetime whose hazard rises with age (tyres, bearings)
+not depend on how long you have already waited. The flat level is $1 - e^{-0.2} = 0.181$ rather than the
+guide's $\lambda = 0.2$ (its Figure 3(c)) because each step is the probability that a wait still running at $t$
+ends somewhere within the next whole minute, and the waits that end early in that minute are no longer at risk
+for the rest of it. The hazard *rate* $h(t)$ is this probability divided by the window length, as the window
+shrinks: over a tenth of a minute it is $(1 - e^{-0.02})/0.1 = 0.198$, and in the limit exactly $\lambda = 0.2$
+per minute. Any lifetime whose hazard rises with age (tyres, bearings)
 or falls (infant mortality of electronics) is *not* Exponential, and the plot would show a slope.
 The median $3.47$ sits well below the mean $5$ — a skewed distribution's typical value is not its mean.
 """)
@@ -841,7 +853,8 @@ print(f"n needed for the skewness of the mean to fall below 0.3: Exponential {(2
 
 nb.md(r"""
 The Uniform is bell-shaped by $n = 2$ (the triangular distribution) and nearly indistinguishable from the
-Normal at $n = 5$; from $n = 10$ on its Kolmogorov distance is pure simulation noise: a perfect Normal
+Normal at $n = 5$; from $n = 10$ on its Kolmogorov distance is essentially simulation noise (its true
+distance, $0.003$ at $n = 10$ and under $0.001$ from $n = 30$, is smaller than the noise): a perfect Normal
 sample of 20,000 scores $0.87/\sqrt{20{,}000} \approx 0.006$ on average, give or take about $0.002$, and the
 table's $0.004$–$0.005$ lies within that. The Exponential needs $n = 30$ to look
 symmetric. The Bernoulli(0.05) mean of 30 is still a coarse skewed staircase, one bar per number of successes
@@ -849,7 +862,8 @@ symmetric. The Bernoulli(0.05) mean of 30 is still a coarse skewed staircase, on
 approach the bell. (That row plots the exact probabilities, one bar per number of successes, because a
 fixed-width histogram cannot show a lattice honestly.) On the log–log plot the Bernoulli curve has slope $-1/2$
 from $n = 10$ on and the Exponential curve has it up to about $n = 30$; beyond that simulation noise adds to its
-small remaining distance and the curve flattens towards that noise level, around which the Uniform curve already scatters. The
+small remaining distance and the curve flattens towards that noise level, the level the Uniform curve has
+already reached (in this run its points happen to fall a little below the grey line). The
 Berry–Esseen bound for the Exponential sits above the Exponential curve with exactly the slope $-1/2$ (that it
 runs along the Bernoulli curve is a coincidence; the Bernoulli's own bound, in the table, is larger). The *rate*
 is universal, the *constant* is set by skewness. This is why "$n = 30$ is enough" is a rule of thumb for roughly
@@ -1016,7 +1030,7 @@ nb.md(r"""
 - The Normal is closed under sums and standardisation; the 68–95–99.7 rule and the Q–Q plot are the quick checks; the log-normal's mean is $e^{\mu + \sigma^2/2}$.
 - Gamma, Chi-square and Student-t are built from Exponentials and Normals; the Beta is a distribution over a probability and updates by adding counts.
 - MGFs multiply under independent sums (Poisson + Poisson = Poisson); heavy tails show as straight lines on a log–log survival plot and as kurtosis that never settles.
-- The LLN makes averages converge at rate $\sigma/\sqrt{n}$ — unless the mean does not exist (Cauchy); luck is diluted, not repaid.
+- The LLN makes averages converge whenever the mean exists: at rate $\sigma/\sqrt{n}$ when the variance is finite, more slowly and in jumps when it is not (Student-t(2)); with no mean at all (Cauchy) the average never settles. Luck is diluted, not repaid.
 - The CLT makes standardised averages Normal at rate $1/\sqrt{n}$ with a constant set by skewness; rare events need thousands of samples, Cauchy data never get there.
 - Monte Carlo turns expectations into averages with error bar $\hat\sigma/\sqrt{n}$; antithetic variates shrink $\hat\sigma$ for monotone integrands.
 

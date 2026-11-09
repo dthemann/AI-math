@@ -2432,66 +2432,6 @@ L 465.386791 52.305924
      </g>
     </g>
    </g>
-   <g id="patch_10">
-    <path d="M 350.948604 239.986172 
-L 362.231242 239.986172 
-L 362.231242 101.159022 
-L 350.948604 101.159022 
-z
-" clip-path="url(#p5f54a4f571)" style="fill: #d62728; opacity: 0.85"/>
-   </g>
-   <g id="patch_11">
-    <path d="M 377.812028 239.986172 
-L 389.094666 239.986172 
-L 389.094666 197.917339 
-L 377.812028 197.917339 
-z
-" clip-path="url(#p5f54a4f571)" style="fill: #d62728; opacity: 0.85"/>
-   </g>
-   <g id="patch_12">
-    <path d="M 404.675452 239.986172 
-L 415.958091 239.986172 
-L 415.958091 233.824575 
-L 404.675452 233.824575 
-z
-" clip-path="url(#p5f54a4f571)" style="fill: #d62728; opacity: 0.85"/>
-   </g>
-   <g id="patch_13">
-    <path d="M 431.538877 239.986172 
-L 442.821515 239.986172 
-L 442.821515 239.405281 
-L 431.538877 239.405281 
-z
-" clip-path="url(#p5f54a4f571)" style="fill: #d62728; opacity: 0.85"/>
-   </g>
-   <g id="patch_14">
-    <path d="M 458.402301 239.986172 
-L 469.684939 239.986172 
-L 469.684939 239.946566 
-L 458.402301 239.946566 
-z
-" clip-path="url(#p5f54a4f571)" style="fill: #d62728; opacity: 0.85"/>
-   </g>
-   <g id="patch_15">
-    <path d="M 284.058677 239.986172 
-L 284.058677 37.291504 
-" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
-   </g>
-   <g id="patch_16">
-    <path d="M 465.386791 239.986172 
-L 465.386791 37.291504 
-" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
-   </g>
-   <g id="patch_17">
-    <path d="M 284.058677 239.986172 
-L 465.386791 239.986172 
-" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
-   </g>
-   <g id="patch_18">
-    <path d="M 284.058677 37.291504 
-L 465.386791 37.291504 
-" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
-   </g>
    <g id="FillBetweenPolyCollection_1">
     <path d="M 302.863074 239.986172 
 L 302.863074 239.967541 
@@ -2831,6 +2771,66 @@ L 303.186082 239.986172
 L 302.863074 239.986172 
 z
 " clip-path="url(#p5f54a4f571)" style="fill: url(#h71e363d3cb); fill-opacity: 0.3"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 350.948604 239.986172 
+L 362.231242 239.986172 
+L 362.231242 101.159022 
+L 350.948604 101.159022 
+z
+" clip-path="url(#p5f54a4f571)" style="fill: #d62728; opacity: 0.85"/>
+   </g>
+   <g id="patch_11">
+    <path d="M 377.812028 239.986172 
+L 389.094666 239.986172 
+L 389.094666 197.917339 
+L 377.812028 197.917339 
+z
+" clip-path="url(#p5f54a4f571)" style="fill: #d62728; opacity: 0.85"/>
+   </g>
+   <g id="patch_12">
+    <path d="M 404.675452 239.986172 
+L 415.958091 239.986172 
+L 415.958091 233.824575 
+L 404.675452 233.824575 
+z
+" clip-path="url(#p5f54a4f571)" style="fill: #d62728; opacity: 0.85"/>
+   </g>
+   <g id="patch_13">
+    <path d="M 431.538877 239.986172 
+L 442.821515 239.986172 
+L 442.821515 239.405281 
+L 431.538877 239.405281 
+z
+" clip-path="url(#p5f54a4f571)" style="fill: #d62728; opacity: 0.85"/>
+   </g>
+   <g id="patch_14">
+    <path d="M 458.402301 239.986172 
+L 469.684939 239.986172 
+L 469.684939 239.946566 
+L 458.402301 239.946566 
+z
+" clip-path="url(#p5f54a4f571)" style="fill: #d62728; opacity: 0.85"/>
+   </g>
+   <g id="patch_15">
+    <path d="M 284.058677 239.986172 
+L 284.058677 37.291504 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_16">
+    <path d="M 465.386791 239.986172 
+L 465.386791 37.291504 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_17">
+    <path d="M 284.058677 239.986172 
+L 465.386791 239.986172 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_18">
+    <path d="M 284.058677 37.291504 
+L 465.386791 37.291504 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_35">
     <!-- 0.740 -->

@@ -104,10 +104,12 @@ plt.xlabel("polynomial degree"); plt.ylabel("mean squared error (log scale)"); p
 
 nb.md(r"""
 Training error falls monotonically with the degree — a richer class always fits the data
-it was fitted on at least as well. The true risk falls to a minimum around degree 3–5 and then
-rises as the polynomial starts fitting the noise; nothing ever gets below the noise floor
-$\sigma^2 = 0.09$. Everything that follows in this module is about understanding, controlling
-and *estimating* that gap.
+it was fitted on at least as well. The true risk is lowest at degree 3 ($0.097$) and higher for
+every larger degree (up to $0.14$ at degree 6). With a single training set of 30 points the
+curve is bumpy rather than a clean U; Section 8 averages over 200 training sets and shows the
+clean shape. Only the true risk respects the noise floor $\sigma^2 = 0.09$: the training error
+dips below it from degree 3 on, and that optimism is exactly the gap. Everything that follows
+in this module is about understanding, controlling and *estimating* that gap.
 
 **Try it yourself:** set `n_train = 300` and re-run. The gap shrinks for every degree — more
 data is the one regulariser that costs no bias.
@@ -141,7 +143,8 @@ beta_ne = np.linalg.solve(X5.T @ X5, X5.T @ y5)
 
 # (2) calculus: gradient descent on RSS
 beta_gd = np.zeros(2)
-eta = 0.03                                  # must be < 2 / lambda_max(2 X^T X) ~ 0.0169*2
+eta = 0.03          # stable iff eta < 2 / lambda_max((2/n) X^T X) = 0.0845; the slow direction (eigenvalue
+                    # 0.85 of X^T X) then shrinks by 1 - eta (2/n) 0.85 = 0.99 per step, hence 3000 steps
 for _ in range(3000):
     beta_gd -= eta * (-2 * X5.T @ (y5 - X5 @ beta_gd)) / n
 
@@ -165,7 +168,7 @@ rss, tss = e @ e, ((y5 - y5.mean()) ** 2).sum()
 sigma2_hat = rss / (n - p)
 se = np.sqrt(np.diag(sigma2_hat * np.linalg.inv(X5.T @ X5)))
 print("\nfitted values:", y_hat, "  residuals:", e)
-print("X^T e = ", X5.T @ e, " (residual orthogonal to the columns)")
+print("X^T e = ", np.round(X5.T @ e, 10) + 0.0, " (residual orthogonal to the columns)")   # + 0.0 prints -0. as 0.
 print("leverages h_ii:", np.diag(H), "  sum = %.1f = p" % np.trace(H))
 print("RSS = %.2f, TSS = %.2f, R^2 = %.3f" % (rss, tss, 1 - rss / tss))
 print("sigma^2 (unbiased, RSS/(n-p)) = %.4f   vs MLE RSS/n = %.4f" % (sigma2_hat, rss / n))
@@ -202,7 +205,7 @@ different scales, so the design matrix is badly conditioned (Module 03) unless y
 
 nb.code(r"""
 x10 = np.linspace(0, 1, 10)
-y10 = f_true(x10) + sigma * rng.normal(size=10)
+y10 = f_true(x10) + sigma * rng.normal(size=x10.size)
 x_test = rng.uniform(0, 1, 2000)
 y_test = f_true(x_test) + sigma * rng.normal(size=2000)
 grid = np.linspace(0, 1, 300)
@@ -308,10 +311,14 @@ axes[0].axhline(0, color="gray", lw=0.5)
 axes[0].set_title("Ridge coefficient path"); axes[0].set_xlabel("lambda"); axes[0].set_ylabel("coefficient")
 axes[0].legend(fontsize=7, ncol=2)
 for j in range(6):
-    axes[1].semilogx(lams, d[j] ** 2 / (d[j] ** 2 + lams), label=f"d_{j+1} = {d[j]:.2f}")
+    axes[1].semilogx(lams, d[j] ** 2 / (d[j] ** 2 + lams),
+                     label=f"d_{j+1} = {d[j]:.2f}" + (" (direction x1 - x0)" if j == 5 else ""))
 axes[1].semilogx(lams, (d[:, None] ** 2 / (d[:, None] ** 2 + lams[None, :])).sum(0) / 6, "k--", label="df(lambda) / 6")
 axes[1].set_title("Filter factors d_j^2 / (d_j^2 + lambda)"); axes[1].set_xlabel("lambda"); axes[1].set_ylabel("fraction of OLS component kept")
 axes[1].legend(fontsize=7)
+for ax in axes:
+    for l in (1, 10, 100):                                # the lambdas quoted in the text below
+        ax.axvline(l, color="gray", lw=0.5, ls=":")
 plt.tight_layout(); plt.show()
 """)
 
@@ -323,9 +330,56 @@ $d_6 \approx 0.94$, belongs to the direction $v_6 \approx (x_1 - x_0)/\sqrt2$ �
 at $\lambda = 10$) is the first to collapse as $\lambda$ grows. By $\lambda = 10$ the two
 coefficients are $1.14$ and $0.74$: both positive, both wrong individually, but their *sum*
 ($1.88$, the quantity the data actually determine) is close to the true $2$. The other
-directions, with $d_j^2$ between 22 and 129, keep 70–93 % of their weight at $\lambda = 10$ and
+directions, with $d_j^2$ between 22 and 129, keep 69–93 % of their weight at $\lambda = 10$ and
 are only seriously shrunk when $\lambda$ reaches their scale. The effective degrees of freedom
-slide from 6 towards 0: $5.4$ at $\lambda = 1$, $4.3$ at $\lambda = 10$, $1.9$ at $\lambda = 100$.
+slide from 6 towards 0: $5.4$ at $\lambda = 1$, $4.3$ at $\lambda = 10$, $1.9$ at $\lambda = 100$
+(the dotted vertical lines in both panels mark these three values of $\lambda$).
+
+The next cell draws the same story in the plane of the two twins: the residual sum of squares
+as a function of $(\beta_0, \beta_1)$, with the other four coefficients held at their OLS
+values, and the ridge path running through it.
+""")
+
+nb.code(r"""
+# Ridge in the (beta_0, beta_1) plane: the data pin down the sum of the twins, not their difference
+R_rest = yr - Xr[:, 2:] @ beta_ols[2:]                     # hold beta_2..beta_5 at their OLS values
+b0g, b1g = np.meshgrid(np.linspace(-0.5, 4.5, 151), np.linspace(-2.5, 2.5, 151))
+rss_01 = ((R_rest[:, None] - Xr[:, :2] @ np.vstack([b0g.ravel(), b1g.ravel()])) ** 2).sum(axis=0).reshape(b0g.shape)
+rss_min = rss_01.min()
+lam_fine = np.logspace(-2, 3, 200)
+path_fine = np.array([ridge_closed_form(Xr, yr, l) for l in lam_fine])
+
+fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
+cs = axes[0].contour(b0g, b1g, rss_01, levels=rss_min + np.array([5, 20, 50, 100, 200]), colors="gray", linewidths=0.8)
+axes[0].clabel(cs, fmt=lambda v: f"+{v - rss_min:.0f}", fontsize=7)
+axes[0].plot(path_fine[:, 0], path_fine[:, 1], color="tab:blue", lw=2, label="ridge path (lambda 0.01 to 1000)")
+for l, mk in [(1, "o"), (10, "s"), (100, "^")]:
+    b_l = ridge_closed_form(Xr, yr, l)
+    axes[0].plot(b_l[0], b_l[1], mk, color="tab:blue", ms=7, label=f"lambda = {l}: ({b_l[0]:.2f}, {b_l[1]:.2f})")
+axes[0].plot(*beta_ols[:2], "kX", ms=9, label=f"OLS ({beta_ols[0]:.2f}, {beta_ols[1]:.2f})")
+axes[0].plot(2, 0, "r*", ms=13, label="truth (2, 0)")
+axes[0].set_aspect("equal"); axes[0].legend(fontsize=7, loc="upper right")
+axes[0].set_title("RSS contours (+ above the minimum) over (beta_0, beta_1)")
+axes[0].set_xlabel("beta_0 (coefficient of x0)"); axes[0].set_ylabel("beta_1 (coefficient of x1)")
+axes[1].semilogx(lam_fine, path_fine[:, 0] + path_fine[:, 1], color="tab:green", lw=2, label="sum beta_0 + beta_1")
+axes[1].semilogx(lam_fine, path_fine[:, 0] - path_fine[:, 1], color="tab:purple", lw=2, ls="--", label="difference beta_0 - beta_1")
+axes[1].axhline(2, color="k", ls=":", lw=1, label="true value of both (= 2)")
+for l in (1, 10, 100):
+    axes[1].axvline(l, color="gray", lw=0.5, ls=":")
+axes[1].set_title("Ridge shrinks the poorly determined difference first")
+axes[1].set_xlabel("lambda"); axes[1].set_ylabel("coefficient combination"); axes[1].legend(fontsize=8)
+plt.tight_layout(); plt.show()
+""")
+
+nb.md(r"""
+**Notice that** the contours form a long, thin valley along the line $\beta_0 + \beta_1 \approx 2.1$ — the
+direction $v_6$ the data barely constrain — whose lowest point, the centre of every contour, is OLS at
+$(3.60, -1.46)$, pushed far along the valley from the truth by the noise.
+Ridge walks back along the valley floor: near $\lambda \approx 1.35$ it passes $(2.04, 0.05)$, almost exactly the
+truth, and by $\lambda = 10$ the difference $\beta_0 - \beta_1$ has collapsed from $5.06$ to $0.41$ while the sum
+has only moved from $2.14$ to $1.88$. The sum shrinks substantially only for $\lambda \gtrsim 30$ ($1.55$ at
+$\lambda = 30$, $1.0$ at $\lambda = 100$). The difference is pushed past its true value of 2 towards 0, and that
+overshoot is the bias ridge pays for removing the variance.
 
 **Try it yourself:** in the Bayesian reading $\lambda = \sigma^2/\tau^2$. The noise here has
 $\sigma = 1.5$; which prior standard deviation $\tau$ on the coefficients corresponds to
@@ -366,11 +420,11 @@ def lasso_cd(X, y, lam, n_iter=500):
             r -= X[:, j] * beta[j]
     return beta
 
-print("soft_threshold([3, -0.5, 1.2], 1) =", soft_threshold(np.array([3., -0.5, 1.2]), 1.0))
+print("soft_threshold([3, -0.5, 1.2], 1) =", soft_threshold(np.array([3., -0.5, 1.2]), 1.0) + 0.0)   # + 0.0 prints -0. as 0.
 for lam in [5., 20., 60.]:
     b_cd = lasso_cd(Xr, yr, lam)
     b_sk = Lasso(alpha=lam / len(yr), fit_intercept=False, tol=1e-10, max_iter=100_000).fit(Xr, yr).coef_
-    print(f"lasso lambda={lam:4.0f}: {b_cd}   max |ours - sklearn| = {np.abs(b_cd - b_sk).max():.1e}")
+    print(f"lasso lambda={lam:4.0f}: {b_cd + 0.0}   max |ours - sklearn| = {np.abs(b_cd - b_sk).max():.1e}")
 print("true:              ", beta_true)
 
 # lasso path on the diabetes data (10 standardised features, centred target)
@@ -392,6 +446,15 @@ axes[0].set_xlabel("OLS coefficient"); axes[0].set_ylabel("penalised coefficient
 for j in range(10):
     axes[1].semilogx(alphas, lasso_path[:, j], label=names[j])
 axes[1].axhline(0, color="gray", lw=0.5)
+y_lab = lasso_path[0].copy()                             # name each curve at its left end,
+for _ in range(100):                                     # nudging labels apart where curves meet
+    for j0, j1 in zip(np.argsort(y_lab)[:-1], np.argsort(y_lab)[1:]):
+        if y_lab[j1] - y_lab[j0] < 3.0:
+            push = (3.0 - (y_lab[j1] - y_lab[j0])) / 2
+            y_lab[j0] -= push; y_lab[j1] += push
+for j in range(10):
+    axes[1].text(alphas[0] / 1.08, y_lab[j], names[j], color=f"C{j}", fontsize=7, ha="right", va="center")
+axes[1].set_xlim(alphas[0] / 1.9, alphas[-1] * 1.15)
 axes[1].set_title("Lasso path on the diabetes data (coordinate descent)")
 axes[1].set_xlabel("alpha (sklearn convention, lambda = n alpha)"); axes[1].set_ylabel("standardised coefficient")
 axes[1].legend(fontsize=7, ncol=2)
@@ -404,18 +467,63 @@ nb.md(r"""
 Our twenty-line coordinate descent matches scikit-learn to about $10^{-10}$. On the synthetic
 design the lasso does what ridge cannot: already at $\lambda = 5$ it sets the coefficient of
 the near-duplicate $x_1$ to exactly zero and gives $x_0$ its full weight ($2.00$, the truth);
-at $\lambda = 20$ three more irrelevant coefficients are exactly zero while the survivors are
-shrunk. Which of two near-duplicates survives is decided by tiny differences in correlation
-with $y$ — the *choice* between them is arbitrary, the *selection* of the pair is not. On the
-diabetes data the path shows the order in which features enter as the penalty relaxes:
-`bmi` and `s5` (a serum triglyceride measure) first, then blood pressure and `s3`, then sex,
-`s6` and `s1`; `s4`, `s2` and `age` stay at zero for most of the path because they are highly
-correlated with features already in the model (`s2` with `s1` at $0.90$, `s4` with `s3`) and add
-little once those are in.
+at $\lambda = 20$ the other two irrelevant coefficients ($x_4$, $x_5$) join $x_1$ at exactly
+zero, so all three true zeros are found, while the survivors are shrunk ($x_3$ to $0.05$, just
+before it too is dropped at $\lambda \approx 21$). Which of two near-duplicates survives is
+decided by tiny differences in correlation with $y$ — the *choice* between them is arbitrary,
+the *selection* of the pair is not. On the diabetes data the path shows the order in which
+features enter as the penalty relaxes (read the right panel from right to left; each curve is
+named at its left end): `bmi` and `s5` (a serum triglyceride measure) first, then blood
+pressure and `s3`, then sex, `s6` and `s1`. `s4` and `s2` stay at zero for most of the path
+because they are highly correlated with features already in (`s2` with `s1` at $0.90$, `s4`
+with `s3` at $-0.74$) and add little once those are in. `age` also enters only at the far left
+($\alpha \approx 0.24$, about where `s2` does), but it stays close to zero ($-0.28$ at
+$\alpha = 0.1$) because its own effect is negligible. Variables can also leave: `s3` drops out
+again at the far left, once `s1` and `s2` are both in.
 
-**Try it yourself:** add a ridge term to turn `lasso_cd` into an elastic net — the update
-becomes $S_\lambda(x_j^\top r^{(j)})/(\|x_j\|^2 + \lambda_2)$. With $\lambda_2 = 20$, do $x_0$
-and $x_1$ now share the weight?
+The next cell puts ridge and the lasso side by side on the synthetic design. Each path is
+drawn against its own budget, the size of $\beta$ in that penalty's norm as a fraction of the
+OLS size, so both run from 0 (everything shrunk away) to 1 (OLS).
+""")
+
+nb.code(r"""
+# Ridge versus lasso on the same synthetic design, each against its own constraint budget
+lam_max = np.abs(Xr.T @ yr).max()                        # for lambda >= lam_max the lasso solution is all zeros
+lam_lasso = np.logspace(-1, np.log10(lam_max), 40)
+path_lasso = np.array([lasso_cd(Xr, yr, l, n_iter=300) for l in lam_lasso])
+path_ridge = np.array([ridge_closed_form(Xr, yr, l) for l in np.logspace(-2, 4, 80)])
+budget_r = np.linalg.norm(path_ridge, axis=1) / np.linalg.norm(beta_ols)
+budget_l = np.abs(path_lasso).sum(axis=1) / np.abs(beta_ols).sum()
+
+fig, axes = plt.subplots(1, 2, figsize=(12, 4), sharey=True)
+for j in range(6):
+    axes[0].plot(budget_r, path_ridge[:, j], label=f"beta_{j} (true {beta_true[j]:g})")
+    axes[1].plot(budget_l, path_lasso[:, j])
+for l in (5.0, 20.0):
+    bud = np.abs(lasso_cd(Xr, yr, l)).sum() / np.abs(beta_ols).sum()
+    axes[1].axvline(bud, color="gray", ls=":", lw=1); axes[1].text(bud, 3.2, f" lambda = {l:g}", fontsize=8)
+axes[0].set_title("Ridge: smooth shrinkage, no exact zeros"); axes[1].set_title("Lasso: piecewise linear, exact zeros")
+axes[0].set_xlabel("||beta||_2 / ||beta_OLS||_2  (0 = all zero, 1 = OLS)")
+axes[1].set_xlabel("||beta||_1 / ||beta_OLS||_1  (0 = all zero, 1 = OLS)")
+axes[0].set_ylabel("coefficient"); axes[0].legend(fontsize=7, ncol=2, loc="upper left", title="same colours in both panels", title_fontsize=7)
+for ax in axes:
+    ax.axhline(0, color="gray", lw=0.5)
+plt.tight_layout(); plt.show()
+""")
+
+nb.md(r"""
+**Notice that** the ridge curves bend smoothly and never stay at zero — $\beta_1$ merely crosses it, at a
+budget of about $0.63$ ($\lambda \approx 1.2$), on its way from $-1.46$ to positive values — and all six reach
+zero together only at the far left, whereas the lasso curves are straight between kinks and hit zero at
+definite points, where they stay. Reading the lasso panel from the right (OLS) to the left: the
+near-duplicate $x_1$ is exactly zero for every $\lambda \ge 1.3$, $x_4$ from $\lambda \approx 8.6$ and $x_5$ from $\lambda \approx 19.4$, so by the $\lambda = 20$ line all three
+truly irrelevant coefficients are zero; then $x_3$ ($\lambda \approx 21$), $x_2$ ($\lambda \approx 52$) and
+finally $x_0$ ($\lambda \approx 108$, where the whole vector is zero) follow. Ridge instead ends with
+$\beta_0 \approx \beta_1$: it splits the shared signal between the twins.
+
+**Try it yourself:** turn `lasso_cd` into an elastic net by adding $\frac{\lambda_2}{2}\|\beta\|^2$ to the
+objective; the update becomes $S_\lambda(x_j^\top r^{(j)})/(\|x_j\|^2 + \lambda_2)$. With $\lambda_2 = 20$, do
+$x_0$ and $x_1$ now share the weight?
 """)
 
 # ---------------------------------------------------------------- Section 6
@@ -483,14 +591,50 @@ for j in order:
 """)
 
 nb.md(r"""
-Newton converges in about ten iterations — the quadratic convergence shows as the number of
-correct digits roughly doubling each step near the end — and lands on the same coefficients as
-scikit-learn. The calibration identity $\sum_i p_i = \sum_i y_i$ holds exactly: with an
-intercept, the score equation forces the predicted probabilities to average to the observed
-rate. Each coefficient is a log odds ratio per standard deviation: a tumour one standard
-deviation higher in "worst texture" has about $0.27\times$ the odds of being benign, all else
-equal.
+Newton converges in about ten iterations and lands on the same coefficients as scikit-learn.
+The calibration identity $\sum_i p_i = \sum_i y_i$ holds exactly: with an intercept, the score
+equation forces the predicted probabilities to average to the observed rate. Each coefficient
+is a log odds ratio per standard deviation: a tumour one standard deviation higher in "worst
+texture" has about $0.27\times$ the odds of being benign, all else equal.
 
+How fast is "about ten iterations"? The next cell runs plain gradient descent on the same
+penalised objective and plots both methods' distance to the optimum.
+""")
+
+nb.code(r"""
+# Newton versus gradient descent on the same penalised objective
+lam_bc = 1.0   # the penalty behind beta_nt and hist above (Section 9 rebinds lam)
+pen_bc = np.ones(Xb1.shape[1]); pen_bc[0] = 0.0
+L_bc = np.linalg.eigvalsh(Xb1.T @ Xb1).max() / 4 + lam_bc  # largest curvature anywhere (at beta = 0): safe step 1/L
+b_gd = np.zeros(Xb1.shape[1]); gd_hist = [logistic_nll(b_gd, Xb1, yb, lam_bc, pen_bc)]
+for _ in range(2000):
+    b_gd = b_gd - (Xb1.T @ (sigmoid(Xb1 @ b_gd) - yb) + lam_bc * pen_bc * b_gd) / L_bc
+    gd_hist.append(logistic_nll(b_gd, Xb1, yb, lam_bc, pen_bc))
+gap_gd = np.array(gd_hist) - hist[-1]                      # distance to the optimum after 0, 1, 2, ... steps
+gap_nt = hist - hist[-1]
+keep = gap_nt > 1e-13                                      # Newton's last iterates are optimal to machine precision
+steps_nt = np.arange(len(gap_nt))[keep][1:]                # from step 1 on (a log axis has no step 0)
+plt.loglog(np.arange(1, len(gap_gd)), gap_gd[1:], label=f"gradient descent, step 1/L (L = {L_bc:.0f})")
+plt.loglog(steps_nt, gap_nt[steps_nt], "o-", label="Newton / IRLS")
+for k in steps_nt[-3:]:
+    plt.annotate(f"{gap_nt[k]:.1e}", (k, gap_nt[k]), textcoords="offset points", xytext=(8, 0), fontsize=8)
+plt.title("Penalised logistic regression: distance to the optimum")
+plt.xlabel("number of steps (log scale)"); plt.ylabel("objective minus its minimum (log scale)"); plt.legend(); plt.show()
+print("gradient descent after 2000 steps is still %.3f above the minimum" % gap_gd[-1])
+""")
+
+nb.md(r"""
+**Notice that** Newton's first four steps cut the distance by a factor of only 2 to 4 each — far from the
+optimum the quadratic model behind each step is rough — and then the distance collapses: $3.5\times10^{-2}$,
+$7.1\times10^{-5}$ and $3.6\times10^{-10}$ after steps 6, 7 and 8, the exponent roughly doubling each time. That
+is quadratic convergence. Gradient descent with the safe step $1/L$ is still $0.056$ above the minimum after
+2,000 steps. The safe step is set by the steepest curvature anywhere ($L \approx 1890$, at the starting point
+$\beta = 0$), while the flattest direction has curvature of only about 1 (the penalty), so each step removes
+only about $1/1890$ of the remaining error along it. Newton rescales every direction by its own curvature
+(Module 05).
+""")
+
+nb.md(r"""
 ### Separable data: why the unpenalised MLE does not exist
 
 If a hyperplane separates the classes perfectly, scaling $\beta$ up only makes the likelihood
@@ -519,7 +663,7 @@ for name, (b, norms) in runs.items():
     p = sigmoid(Xs1 @ b)
     nll = -np.sum(np.where(name.startswith("sep"), y_sep, y_over) * np.log(p)
                   + (1 - np.where(name.startswith("sep"), y_sep, y_over)) * np.log(1 - p))
-    print(f"{name:26s} after 3000 steps: beta = {b},  ||beta|| = {norms[-1]:6.2f},  NLL = {nll:.4f}")
+    print(f"{name:26s} after 3000 steps: beta = {np.round(b, 4) + 0.0},  ||beta|| = {norms[-1]:6.2f},  NLL = {nll:.4f}")
     plt.semilogx(np.arange(1, 3001), norms, label=name)
 plt.title("Gradient ascent on the log-likelihood: separable data never converges")
 plt.xlabel("iteration"); plt.ylabel("||beta||"); plt.legend(); plt.show()
@@ -528,15 +672,68 @@ plt.xlabel("iteration"); plt.ylabel("||beta||"); plt.legend(); plt.show()
 nb.md(r"""
 On the overlapping data the coefficients settle within a hundred steps. On the separable
 data the norm keeps growing — slowly, because the gradient $X^\top(y - p)$ shrinks as the
-probabilities saturate, but without limit; the negative log-likelihood creeps towards zero and
+probabilities saturate, but without limit. From about step 100 on the blue curve is close to a
+straight line on this log-scaled axis: $\|\beta\|$ grows like $\log t$, by about 4.2 to 4.5 for
+every tenfold increase in the number of steps (6.9 at step 100, 11.1 at step 1,000, 13.3 at step
+3,000). The negative log-likelihood creeps towards zero, and
 `np.linalg.solve` in a Newton implementation would eventually hit a singular $X^\top WX$.
 The L2 penalty makes the objective strictly convex and the fit stops at a finite $\beta$. This
 is why scikit-learn regularises by default and why "my logistic regression coefficients are
 huge" usually means "my classes are (nearly) separable".
 
-**Try it yourself:** separable data in two dimensions is common when $p$ is large relative
-to $n$. Fit `logistic_newton` with `lam=0.0` to the first 100 rows of `Xb1` only; watch the
-coefficients and the number of iterations.
+Why does the likelihood keep rewarding a larger $\beta$? The next cell draws the fitted
+probability curve at four moments of the separable run, next to the penalised fit.
+""")
+
+nb.code(r"""
+# Why the separable fit never stops: the likelihood rewards an ever steeper sigmoid
+def ga_snapshots(y, lam=0.0, lr=0.5, n_iter=3000, snap_at=(10, 100, 1000, 3000)):
+    # the same update as gradient_ascent, keeping beta at a few steps and the NLL at every step
+    beta = np.zeros(2); snaps, nll = {}, np.empty(n_iter)
+    for t in range(1, n_iter + 1):
+        beta += lr * (Xs1.T @ (y - sigmoid(Xs1 @ beta)) - lam * np.r_[0.0, beta[1]])
+        z = Xs1 @ beta
+        nll[t - 1] = np.sum(np.logaddexp(0, z) - y * z)
+        if t in snap_at:
+            snaps[t] = beta.copy()
+    return snaps, nll
+
+snaps_sep, nll_sep = ga_snapshots(y_sep)
+snaps_pen, _ = ga_snapshots(y_sep, lam=1.0)
+_, nll_over = ga_snapshots(y_over)
+xg8 = np.linspace(-3, 3, 400)
+fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+for c, (t, bt) in zip(plt.cm.Blues(np.linspace(0.4, 1.0, 4)), snaps_sep.items()):
+    axes[0].plot(xg8, sigmoid(bt[0] + bt[1] * xg8), color=c, label=f"lambda = 0, step {t}: beta_1 = {bt[1]:.1f}")
+bp_ = snaps_pen[3000]
+axes[0].plot(xg8, sigmoid(bp_[0] + bp_[1] * xg8), "--", color="tab:green", lw=2, label=f"lambda = 1, step 3000: beta_1 = {bp_[1]:.2f}")
+axes[0].scatter(xs, y_sep, color="k", zorder=3, label="the 8 separable points")
+axes[0].set_title("Steeper is always better on separable data"); axes[0].set_xlabel("x"); axes[0].set_ylabel("fitted P(y = 1 | x)")
+axes[0].legend(fontsize=7)
+steps = np.arange(1, 3001)
+axes[1].loglog(steps, nll_sep, label="separable, lambda = 0: NLL -> 0, never reached")
+axes[1].loglog(steps, nll_over, "--", label="overlapping, lambda = 0: settles at %.2f" % nll_over[-1])
+axes[1].set_title("Negative log-likelihood during gradient ascent"); axes[1].set_xlabel("iteration"); axes[1].set_ylabel("NLL (log scale)")
+axes[1].legend(fontsize=8)
+plt.tight_layout(); plt.show()
+""")
+
+nb.md(r"""
+**Notice that** every block of iterations makes the fitted sigmoid steeper — $\beta_1 = 3.8, 6.9, 11.1, 13.3$
+after 10, 100, 1,000 and 3,000 steps — pushing each fitted probability closer to its 0/1 label, so the negative
+log-likelihood keeps falling ($0.33, 0.065, 0.0077, 0.0026$) towards 0 without reaching it: the "best" curve is
+a step at $x = 0$, which needs $\beta_1 = \infty$. The penalised fit (dashed, $\beta_1 = 1.35$) stops at a gentle
+curve that still classifies all eight points correctly, and on the overlapping data the NLL settles at $4.23$
+within ten steps.
+
+**Try it yourself:** separable data are common in high dimensions, when $p$ is large relative to $n$. Fit
+`logistic_newton` with `lam=0.0` to the first 100 rows of `Xb1` (31 columns) with `n_iter=10`, `20` and `30`,
+and print `np.linalg.norm(beta)` and the last entry of the history: $\|\beta\|$ grows by about 26 per Newton
+step (203, 466, 724) while the negative log-likelihood heads for 0. With the default `n_iter=50`, wrapped in
+`try`/`except`, more and more weights $p_i(1 - p_i)$ become exactly 0 (once $\beta^\top x_i$ exceeds about 37,
+$p_i$ rounds to 1 in floating point, so $1 - p_i = 0$), the steps blow up after about 40
+iterations and `np.linalg.solve` finally fails with a singular $X^\top WX$ — the failure described above.
+Then try `lam=1e-3`: about 17 Newton steps and a finite $\beta$.
 """)
 
 # ---------------------------------------------------------------- Section 7
@@ -579,10 +776,12 @@ for it in range(2000):
 
 # (b) Newton / IRLS: Hessian X^T diag(mu) X
 beta_nt = np.zeros(3)
+nt_ll = [poisson_loglik(beta_nt, Xp, claims, offset)]   # log-likelihood after 0, 1, 2, ... Newton steps
 for it in range(25):
     mu = np.exp(offset + Xp @ beta_nt)
     step = np.linalg.solve(Xp.T @ (mu[:, None] * Xp), Xp.T @ (claims - mu))
     beta_nt += step
+    nt_ll.append(poisson_loglik(beta_nt, Xp, claims, offset))
     if np.abs(step).max() < 1e-12:
         break
 
@@ -594,7 +793,9 @@ print("true coefficients:      ", beta_pois_true)
 print("gradient ascent (2000): ", beta_ga)
 print("Newton (%2d iterations):  " % (it + 1), beta_nt)
 print("sklearn PoissonRegressor:", beta_sk)
-print("rate ratios exp(beta):   ", np.exp(beta_nt), " -> urban policies claim %.0f%% more often" % (100 * (np.exp(beta_nt[2]) - 1)))
+print("baseline rate exp(b0) = %.2f claims per policy-year (a rural driver with an average age score)" % np.exp(beta_nt[0]))
+print("rate ratios exp(b_age), exp(b_urban) = %.2f, %.2f  -> urban policies claim %.0f%% more often"
+      % (np.exp(beta_nt[1]), np.exp(beta_nt[2]), 100 * (np.exp(beta_nt[2]) - 1)))
 
 def poisson_deviance(y, mu):
     terms = np.where(y > 0, y * np.log(np.where(y > 0, y, 1.0) / mu), 0.0) - (y - mu)
@@ -605,19 +806,64 @@ mu_null = exposure * claims.sum() / exposure.sum()     # intercept-only model: o
 print("\nresidual deviance = %.1f on %d degrees of freedom   (null deviance %.1f)"
       % (poisson_deviance(claims, mu_hat), n_pol - 3, poisson_deviance(claims, mu_null)))
 
-plt.plot(ll_hist)
-plt.title("Poisson regression: log-likelihood during gradient ascent")
-plt.xlabel("iteration"); plt.ylabel("log-likelihood (up to a constant)"); plt.show()
+# distance to the maximum log-likelihood after each step (the -sum(log y!) constant cancels)
+ll_star = poisson_loglik(beta_nt, Xp, claims, offset)
+gap_ga, gap_pn = ll_star - np.array(ll_hist), ll_star - np.array(nt_ll)
+k_ga = gap_ga > 1e-12; k_pn = (gap_pn > 1e-12) & (np.arange(len(gap_pn)) > 0)
+plt.loglog(np.arange(1, len(gap_ga) + 1)[k_ga], gap_ga[k_ga], label="gradient ascent (step 0.05 / n)")
+plt.loglog(np.arange(len(gap_pn))[k_pn], gap_pn[k_pn], "o-", label="Newton / IRLS")
+plt.title("Poisson regression: distance to the maximum log-likelihood")
+plt.xlabel("number of steps (log scale)"); plt.ylabel("max log-lik minus log-lik (log scale)"); plt.legend(loc="lower center"); plt.show()
 """)
 
 nb.md(r"""
 Three fits, one answer. Newton needs a handful of iterations where gradient ascent needs
 hundreds, because the Hessian $X^\top\operatorname{diag}(\mu)X$ rescales each direction
-correctly (Module 05). The coefficients are read as **rate ratios**: $e^{\hat\beta_{\text{urban}}}$
-is the factor by which the claim rate is multiplied for urban drivers. The residual deviance is
-close to its degrees of freedom, as it should be for data that really are Poisson; for real
-claims it is typically 1.5–2 times larger (overdispersion), a signal to inflate the standard
-errors.
+correctly (Module 05). The plot shows the same picture as for logistic regression in Section 6:
+Newton is about $10^{-7}$ below the maximum after three steps, while gradient ascent is still
+$3.3$ below it after 100 steps and $0.03$ below after 500. The coefficients are read as **rate
+ratios**: $e^{\hat\beta_{\text{urban}}}$ is the factor by which the claim rate is multiplied for
+urban drivers, and $e^{\hat\beta_0}$ is the baseline rate itself. The residual deviance is
+close to its degrees of freedom, as it should be for Poisson data with counts of this size
+(about 0.6 claims per policy). For real claims the Pearson statistic
+$\sum_i(y_i - \hat\mu_i)^2/\hat\mu_i$ is often 1.5–2 times its degrees of freedom
+(overdispersion), a signal to inflate the standard errors; at real claim frequencies of
+0.05–0.15 per policy the deviance itself falls below its degrees of freedom and cannot show
+this (concept guide, Section 7).
+
+The next cell makes the rate ratios visible: it bins the policies by age score and compares
+the observed claim rate in each bin with the fitted curves.
+""")
+
+nb.code(r"""
+# Rate ratios made visible: binned observed claim rates against the fitted log-linear rates
+edges = np.quantile(age_z, np.linspace(0, 1, 9))                     # 8 bins with equal numbers of policies
+age_bin = np.clip(np.searchsorted(edges, age_z, side="right") - 1, 0, 7)
+aa = np.linspace(-2.6, 2.6, 100)
+for u, col, mk, ls, name in [(0, "tab:blue", "o", "-", "rural"), (1, "tab:red", "s", "--", "urban")]:
+    m = [(age_bin == k) & (urban == u) for k in range(8)]
+    rate = np.array([claims[mb].sum() / exposure[mb].sum() for mb in m])          # claims per policy-year
+    err = np.array([np.sqrt(claims[mb].sum()) / exposure[mb].sum() for mb in m])  # Poisson standard error
+    plt.errorbar([age_z[mb].mean() for mb in m], rate, yerr=err, fmt=mk, color=col, capsize=3,
+                 label=f"{name}: observed claims / exposure")
+    plt.plot(aa, np.exp(beta_nt[0] + beta_nt[1] * aa + beta_nt[2] * u), color=col, ls=ls, label=f"{name}: fitted rate")
+a0 = 1.8
+plt.annotate("", xy=(a0, np.exp(beta_nt[0] + beta_nt[1] * a0 + beta_nt[2])), xytext=(a0, np.exp(beta_nt[0] + beta_nt[1] * a0)),
+             arrowprops=dict(arrowstyle="<->"))
+plt.text(a0 + 0.05, np.exp(beta_nt[0] + beta_nt[1] * a0 + beta_nt[2] / 2), f"x {np.exp(beta_nt[2]):.2f}", fontsize=9)
+plt.yscale("log"); plt.yticks([0.3, 0.5, 1, 2, 3], ["0.3", "0.5", "1", "2", "3"])
+plt.gca().yaxis.set_minor_formatter(plt.NullFormatter())
+plt.title("Poisson GLM: the urban effect is the same ratio at every age")
+plt.xlabel("standardised driver-age score"); plt.ylabel("claims per policy-year (log scale)"); plt.legend(fontsize=7); plt.show()
+""")
+
+nb.md(r"""
+**Notice that** on the log scale the two fitted rate curves are parallel straight lines: one standard deviation
+of the age score multiplies the claim rate by $e^{-0.42} = 0.66$, and being urban multiplies it by
+$e^{0.44} = 1.55$ at every age. A log link turns additive effects on $\eta$ into multiplicative rate ratios. The
+points are claims divided by exposure in eight age bins — the rate that the offset $\log t$ makes the model
+describe — and 11 of the 16 lie within one error bar of their line and 15 within two, about what pure Poisson
+noise produces (68 % and 95 %).
 """)
 
 # ---------------------------------------------------------------- Section 8
@@ -659,12 +905,15 @@ for d, (b2, v, m) in zip(degs, table):
     print(f"{d:6d}  {b2:7.4f}  {v:9.4f}  {sigma**2:6.3f}  {b2 + v + sigma**2:17.4f}  {m:18.4f}")
 
 fig, axes = plt.subplots(1, 2, figsize=(12, 4))
-axes[0].semilogy(degs, table[:, 0], "o-", label="bias^2")
+axes[0].semilogy(degs, table[:, 0], "o-", label="bias^2 (estimated)")
 axes[0].semilogy(degs, table[:, 1], "s-", label="variance")
 axes[0].semilogy(degs, np.full_like(degs, sigma ** 2, dtype=float), "k:", label="noise sigma^2")
 axes[0].semilogy(degs, table[:, 2], "^-", label="test MSE")
+axes[0].semilogy(degs, table[:, 1] / 200, color="gray", ls="--", lw=1,
+                 label="Monte Carlo floor of bias^2 (variance / 200)")
 axes[0].set_title("Bias^2 falls, variance rises: the U-curve"); axes[0].set_xlabel("polynomial degree"); axes[0].set_ylabel("error (log scale)")
-axes[0].legend(fontsize=8)
+axes[0].set_ylim(5e-5, 3e3)                                # head room for the legend above the curves
+axes[0].legend(fontsize=7, loc="upper left")
 for d, c in [(1, "tab:blue"), (3, "tab:green"), (9, "tab:red")]:
     _, _, _, preds, x_grid = bias_variance(d)
     for r in range(15):
@@ -680,14 +929,53 @@ nb.md(r"""
 The decomposition is exact up to Monte Carlo error: the sum of the three estimated terms
 tracks the measured test MSE in every row. Degree 1 is all bias — the mean of its 200 fits is
 a straight line through a sine. Degree 9 is all variance — the individual fits swing by
-several units near the edges of the interval, though their *average* is close to the truth.
-Degree 3 to 5 balances the two. Regularisation moves along the same trade-off without
-changing the degree: increasing $\lambda$ in ridge raises bias and lowers variance exactly
-as decreasing the degree does here.
+several units near the edges of the interval, though their *average* is close to the truth
+except at the very edge, where even 200 fits are too few to average out the swings. Degree 3
+balances the two best (test MSE $0.111$), with degrees 4 and 5 close behind. For degrees 8–10
+the bias² estimate is itself Monte Carlo noise: the mean of 200 wildly varying fits is off by
+about variance/200 in squared error (the dashed grey line), and the estimates are no larger than
+that floor explains (below it at degrees 8 and 10, $0.035$ against $0.026$ at degree 9), so the
+apparent rise at degrees 9 and 10 is not real bias. Regularisation moves
+along the same trade-off without changing the degree: increasing $\lambda$ in ridge raises
+bias and lowers variance exactly as decreasing the degree does here.
 
-**Try it yourself:** set `n_train=300` inside the call. The variance of every degree drops
-by roughly a factor of 10 (it scales like $p/n$) and the bottom of the U moves to a higher
-degree — with more data you can afford a more flexible model.
+The table averages over the whole grid of inputs. The next cell zooms in on a single input,
+$x_0 = 0.05$ near the left edge, and draws the 200 predictions there for degrees 1, 3 and 9.
+""")
+
+nb.code(r"""
+# The decomposition at one input: 200 predictions at x0 = 0.05 for degrees 1, 3 and 9
+i0 = 5                                                      # x_grid[5] = 0.05, near the edge of the data
+fig, axes = plt.subplots(1, 3, figsize=(13, 3.8), sharex=True)
+for ax, d, c in zip(axes, [1, 3, 9], ["tab:blue", "tab:green", "tab:red"]):
+    _, _, _, preds_d, x_grid = bias_variance(d)              # same seed as the table: the same 200 fits
+    v, f0 = preds_d[:, i0], f_true(x_grid[i0])
+    ax.hist(np.clip(v, -3, 4), bins=np.linspace(-3, 4, 71), color=c, alpha=0.6)
+    ax.axvline(f0, color="k", ls="--", label=f"truth f(x0) = {f0:.2f}")
+    ax.axvline(v.mean(), color=c, lw=2, label=f"mean of 200 fits = {v.mean():.2f}")
+    n_out = int(((v < -3) | (v > 4)).sum())
+    if n_out:
+        ax.text(0.02, 0.97, f"{n_out} fits beyond the axis\n(min {v.min():.1f}, max {v.max():.1f}),\npiled at the edges",
+                transform=ax.transAxes, va="top", fontsize=7)
+    ax.set_title(f"degree {d}: bias^2 = {(v.mean() - f0) ** 2:.3f}, variance = {v.var():.3f}")
+    ax.set_xlabel(f"prediction at x0 = {x_grid[i0]:.2f}")
+    ax.set_ylabel("number of training sets (of 200)")
+    ax.legend(fontsize=7, borderaxespad=0.3)
+plt.tight_layout(); plt.show()
+""")
+
+nb.md(r"""
+**Notice that** at $x_0 = 0.05$ the straight line's 200 predictions form a tight cluster (variance $0.041$)
+centred $0.56$ above the truth, so its error there is almost all bias ($0.316$). The degree-9 predictions are
+centred on the truth but spread over several units: their variance of $3.4$ comes mostly (about 90 %) from
+the eight fits that shoot beyond the axis, to values between $-9.1$ and $17.2$. The cubic is both centred and
+tight. Averaging bias² + variance over the grid of inputs and adding $\sigma^2 = 0.09$ gives the rows of the
+table above.
+
+**Try it yourself:** build the table with `bias_variance(d, n_train=300)`. The variance of degrees 0–3 drops
+by roughly a factor of 10 (it scales like $p/n$), that of degrees 4 and 5 by about 20, and that of degrees
+6–10 by factors of 50 to 10,000, because at $n = 30$ their variance came from wild swings at the edges. The
+bottom of the U moves from degree 3 to degree 5: with more data you can afford a more flexible model.
 """)
 
 # ---------------------------------------------------------------- Section 9
@@ -696,16 +984,19 @@ nb.md(r"""
 
 $k$-fold cross-validation estimates the true risk by holding out each fold in turn. We use it
 to choose $\lambda$ for ridge on the diabetes data with all 65 degree-2 polynomial features
-(10 linear, 10 squares, 45 interactions) — a setting where regularisation matters. Error bars
-are the standard error of the fold means; the **one-standard-error rule** picks the largest
-$\lambda$ whose error is within one standard error of the minimum.
+(10 linear, 10 squares, 45 interactions) — a setting where regularisation matters. One of the
+squares, `sex^2`, duplicates `sex` exactly (sex takes only two values), so $X^\top X$ is
+singular and only $\lambda > 0$ gives a unique fit. Error bars are the standard error of the
+fold means; the **one-standard-error rule** picks the largest $\lambda$ whose error is within
+one standard error of the minimum.
 """)
 
 nb.code(r"""
 from sklearn.preprocessing import PolynomialFeatures
 
 P = PolynomialFeatures(degree=2, include_bias=False).fit_transform(Xd)
-P = (P - P.mean(axis=0)) / P.std(axis=0)
+P = (P - P.mean(axis=0)) / P.std(axis=0)   # scaled on all 442 rows: harmless here because it ignores y,
+                                           # but a Pipeline would refit the scaling inside each training fold
 n_d = len(yd)
 print("design matrix with degree-2 features:", P.shape)
 
@@ -735,11 +1026,13 @@ i_best = int(np.argmin(cv_mean))
 i_1se = int(np.max(np.where(cv_mean <= cv_mean[i_best] + cv_se[i_best])[0]))
 print(f"lambda minimising CV error: {lams[i_best]:.1f}  (CV RMSE {np.sqrt(cv_mean[i_best]):.2f})")
 print(f"one-standard-error rule:    {lams[i_1se]:.1f}  (CV RMSE {np.sqrt(cv_mean[i_1se]):.2f})")
-print(f"for comparison, OLS on the 65 features (lambda -> 0): CV RMSE {np.sqrt(cv_mean[0]):.2f}")
+print(f"smallest penalty on the grid (lambda = {lams[0]:g}, close to OLS): CV RMSE {np.sqrt(cv_mean[0]):.2f}")
 
 plt.errorbar(lams, np.sqrt(cv_mean), yerr=cv_se / (2 * np.sqrt(cv_mean)), fmt="o-", capsize=3, label="10-fold CV RMSE +/- 1 SE")
 plt.axvline(lams[i_best], color="tab:green", ls="--", label="minimum")
 plt.axvline(lams[i_1se], color="tab:orange", ls=":", label="one-SE rule")
+plt.axhline(np.sqrt(cv_mean[i_best] + cv_se[i_best]), color="gray", ls="--", lw=1,
+            label="minimum + 1 SE (one-SE threshold)")
 plt.xscale("log"); plt.title("Choosing lambda for ridge on 65 polynomial features (diabetes data)")
 plt.xlabel("lambda"); plt.ylabel("cross-validated RMSE"); plt.legend(); plt.show()
 """)
@@ -748,13 +1041,17 @@ nb.md(r"""
 The curve is the U of Section 8 seen through cross-validation: too little penalty and the 65
 features overfit; too much and the model is pulled towards the mean. The minimum sits around
 $\lambda \approx 100$, and the one-standard-error rule picks a larger, simpler model that is
-statistically indistinguishable from it.
+statistically indistinguishable from it: the dashed grey line is the minimum plus one standard
+error, and the rule takes the largest $\lambda$ whose point lies below it ($\lambda = 251$; the
+next grid value, 398, misses by a hair, 57.19 against 57.17).
 
 ### The leave-one-out shortcut
 
-For any linear smoother $\hat y = Hy$ the leave-one-out error needs no refitting:
-$\operatorname{CV}_{\text{LOO}} = \frac1n\sum_i\big(\frac{y_i - \hat y_i}{1 - h_{ii}}\big)^2$.
-We verify it against brute force (442 refits) for ridge; `RidgeCV` uses the same identity.
+For OLS, ridge and other penalised least-squares fits $\hat y = Hy$ the leave-one-out error needs
+no refitting: $\operatorname{CV}_{\text{LOO}} = \frac1n\sum_i\big(\frac{y_i - \hat y_i}{1 - h_{ii}}\big)^2$.
+This is not true of every linear smoother: for $k$-nearest neighbours, deleting a point changes its
+neighbourhood and the shortcut fails (concept guide, Section 9). We verify the identity against brute
+force (442 refits) for ridge; `RidgeCV` uses the same identity.
 """)
 
 nb.code(r"""
@@ -786,10 +1083,11 @@ print(f"LOO-optimal lambda: ours {lams[np.argmin(loo_curve)]:.1f}   sklearn Ridg
 """)
 
 nb.md(r"""
-The shortcut agrees with 442 explicit refits to every printed digit and runs hundreds of times
-faster. (The extra $1/n$ in the leverage is the intercept's contribution: the fitted value
+The shortcut agrees with 442 explicit refits to every printed digit and runs tens to hundreds
+of times faster; compare the two timings printed above (the ratio depends on the machine). The
+extra $1/n$ in the leverage is the intercept's contribution: the fitted value
 $\bar y + \hat\beta^\top(x_i - \bar x)$ is a linear smoother whose hat matrix is
-$\frac1n\mathbf{1}\mathbf{1}^\top + H_c$.)
+$\frac1n\mathbf{1}\mathbf{1}^\top + H_c$.
 
 ### Learning curves
 
@@ -816,9 +1114,13 @@ sizes = np.array([12, 15, 20, 30, 50, 80, 120, 200, 400])
 fig, axes = plt.subplots(1, 3, figsize=(13, 4), sharey=True)
 for ax, d in zip(axes, [1, 3, 9]):
     tr, va = learning_curve(d, sizes)
-    ax.semilogx(sizes, tr, "s--", label="training error")
-    ax.semilogx(sizes, va, "o-", label="validation error")
+    ax.semilogx(sizes, tr, "s--", label="training error (mean of 40 runs)")
+    ax.semilogx(sizes, va, "o-", label="validation error (median of 40 runs)")
     ax.axhline(sigma ** 2, color="gray", ls=":", label="noise floor")
+    off = va > 0.6                                       # points above the plotted range
+    if off.any():
+        ax.annotate("validation error off scale:\n" + "\n".join(f"n = {n}: {v:.4g}" for n, v in zip(sizes[off], va[off])),
+                    xy=(sizes[off][-1], 0.6), xytext=(40, 0.32), fontsize=8, arrowprops=dict(arrowstyle="->"))
     ax.set_ylim(0, 0.6); ax.set_title(f"degree {d}"); ax.set_xlabel("training-set size n")
     ax.set_xticks([12, 20, 50, 100, 200, 400]); ax.set_xticklabels(["12", "20", "50", "100", "200", "400"])
     ax.xaxis.set_minor_formatter(plt.NullFormatter())
@@ -828,8 +1130,9 @@ plt.tight_layout(); plt.show()
 """)
 
 nb.md(r"""
-Degree 1: the two curves meet almost immediately at a high plateau — more data cannot help a
-model that cannot represent the truth. Degree 9: a large gap at small $n$ that closes slowly as
+Degree 1: the two curves meet by $n \approx 100$ at a high plateau ($\approx 0.29$) — more data
+cannot help a model that cannot represent the truth. Degree 9: a huge gap at small $n$ (below
+$n = 30$ the validation error is off the scale, as the annotation lists) that closes slowly as
 $n$ grows — the signature of variance, and the case where more data *does* help. Degree 3
 converges quickly to the noise floor. When a model disappoints, this plot tells you whether to
 collect data or to change the model.
@@ -894,7 +1197,9 @@ b_ols_d = np.linalg.lstsq(np.column_stack([np.ones(n_d), Xd_s]), yd, rcond=None)
 print("\nfeature   VIF     OLS coefficient (standardised)")
 for name, vj, bj in zip(names, v, b_ols_d):
     print(f"{name:7s} {vj:7.2f}   {bj:8.2f}" + ("   <- strongly collinear" if vj > 10 else ""))
-print("correlation(s1, s2) = %.3f" % np.corrcoef(Xd_s[:, 4], Xd_s[:, 5])[0, 1])
+r_12 = np.corrcoef(Xd_s[:, 4], Xd_s[:, 5])[0, 1]
+print("correlation(s1, s2) = %.3f: on its own that gives VIF 1 / (1 - r^2) = %.1f" % (r_12, 1 / (1 - r_12 ** 2)))
+print("R^2 of s1 regressed on the other nine features = 1 - 1/VIF = %.3f" % (1 - 1 / v[4]))
 """)
 
 nb.md(r"""
@@ -903,9 +1208,12 @@ errors and prediction intervals are wrong (too narrow where the noise is large).
 says the model is missing a term — a quadratic fixes it. Panel (c) shows a single point with
 leverage $0.84$ (the threshold $2p/n$ is $0.67$) rotating the fitted line; a point like this
 deserves a check of the data before it is allowed to vote. The VIF table explains the diabetes
-coefficients: `s1` and `s2` are correlated at $0.90$, inflate each other's variance by factors
-of 59 and 39, and receive large OLS coefficients of opposite sign — the same symptom as
-$x_0, x_1$ in Section 4, and the reason the lasso path in Section 5 kept only one of them.
+coefficients. `s1` and `s2` are correlated at $0.90$, which by itself would give a VIF of only
+about 5; but `s1` is almost a linear combination of `s2`–`s5` ($R^2 = 0.98$ when regressed on
+the other nine features), so their VIFs are 59 and 39 and they receive large OLS coefficients
+of opposite sign — the same symptom as $x_0, x_1$ in Section 4, and the reason the lasso path
+in Section 5 kept at most one of them over most of its length. The table flags `s3` and `s5`
+as well: the serum block as a whole is nearly collinear.
 """)
 
 # ---------------------------------------------------------------- Summary
@@ -1062,7 +1370,11 @@ try:
 except Exception:
     b = None
 check_close('matches np.linalg.lstsq on a 50 x 4 design', b, np.linalg.lstsq(_X, _y, rcond=None)[0], tol=1e-8)
-check('residual is orthogonal to the columns (X^T e = 0)', b is not None and np.allclose(_X.T @ (_y - _X @ b), 0, atol=1e-8))
+try:
+    _orth = b is not None and bool(np.allclose(_X.T @ (_y - _X @ b), 0, atol=1e-8))
+except Exception:
+    _orth = False
+check('residual is orthogonal to the columns (X^T e = 0)', _orth)
 try:
     r2 = r_squared(_y, _X @ b)
 except Exception:
@@ -1104,7 +1416,8 @@ Implement
   design matrix with columns $x^0, x^1, \dots, x^{\text{degree}}$ (in that order). Do not use
   `np.vander` or `PolynomialFeatures`.
 * `standardize(X)` — return `(Z, mean, std)` where `Z` has each column of `X` centred and
-  divided by its (population, `ddof=0`) standard deviation.
+  divided by its (population, `ddof=0`) standard deviation; `mean` and `std` are 1-D arrays
+  with one entry per column.
 
 The checks confirm that a degree-9 polynomial interpolates 10 points exactly and that
 standardising shrinks the condition number of a polynomial design matrix.
@@ -1125,7 +1438,7 @@ try:
     Phi = poly_features(_x, 3)
 except Exception:
     Phi = None
-check('poly_features(x, 3) has shape (3, 4)', Phi is not None and Phi.shape == (3, 4))
+check('poly_features(x, 3) has shape (3, 4)', Phi is not None and np.shape(Phi) == (3, 4))
 check_close('columns are 1, x, x^2, x^3', Phi, np.vander(_x, 4, increasing=True), tol=1e-12)
 _x10 = np.linspace(0, 1, 10); _y10 = np.sin(2 * np.pi * _x10)
 try:
@@ -1141,9 +1454,18 @@ try:
     Z, mu, sd = standardize(_X)
 except Exception:
     Z, mu, sd = None, None, None
-check('standardised columns have mean 0', Z is not None and np.allclose(Z.mean(axis=0), 0, atol=1e-10))
-check('standardised columns have standard deviation 1 (ddof=0)', Z is not None and np.allclose(Z.std(axis=0), 1, atol=1e-10))
-check('mean and std returned correctly', mu is not None and np.allclose(mu, _X.mean(axis=0)) and np.allclose(sd, _X.std(axis=0)))
+try:
+    _Z = np.asarray(Z, dtype=float)
+    _mean0 = Z is not None and _Z.shape == _X.shape and bool(np.allclose(_Z.mean(axis=0), 0, atol=1e-10))
+    _std1 = Z is not None and _Z.shape == _X.shape and bool(np.allclose(_Z.std(axis=0), 1, atol=1e-10))
+except Exception:
+    _mean0 = _std1 = False
+check('standardised columns have mean 0', _mean0)
+check('standardised columns have standard deviation 1 (ddof=0)', _std1)
+check_close('mean returned correctly (one per column)', mu, _X.mean(axis=0), tol=1e-10,
+            hint='a 1-D array of shape (p,), such as X.mean(axis=0) without keepdims=True')
+check_close('std returned correctly (one per column, ddof=0)', sd, _X.std(axis=0), tol=1e-10,
+            hint='a 1-D array of shape (p,), such as X.std(axis=0) without keepdims=True')
 try:
     _xr = np.linspace(0, 10, 11)
     _cond_raw = np.linalg.cond(poly_features(_xr, 5))
@@ -1286,7 +1608,11 @@ except Exception:
 check_close('lambda = 1 matches sklearn Ridge(alpha=1, fit_intercept=False)', b1, Ridge(alpha=1.0, fit_intercept=False).fit(_X, _y).coef_, tol=1e-8)
 check_close('lambda = 10 matches sklearn', b10, Ridge(alpha=10.0, fit_intercept=False).fit(_X, _y).coef_, tol=1e-8)
 check_close('lambda = 0 recovers OLS', b0, np.linalg.lstsq(_X, _y, rcond=None)[0], tol=1e-8)
-check('coefficient norm shrinks as lambda grows', b0 is not None and np.linalg.norm(b10) < np.linalg.norm(b1) < np.linalg.norm(b0))
+try:
+    _shrinks = b0 is not None and bool(np.linalg.norm(b10) < np.linalg.norm(b1) < np.linalg.norm(b0))
+except Exception:
+    _shrinks = False
+check('coefficient norm shrinks as lambda grows', _shrinks)
 try:
     df0 = ridge_df(_X, 0.0); df10 = ridge_df(_X, 10.0); df20 = ridge_df(_X, 20.0)
 except Exception:
@@ -1302,9 +1628,9 @@ solvable — even for $p > n$ — and the solution is shorter than OLS. The SVD 
 visible: $X^\top X + \lambda I = V(D^2 + \lambda I)V^\top$, so the fitted values are
 $\hat y = \sum_j \frac{d_j^2}{d_j^2+\lambda}\langle u_j, y\rangle u_j$ and the trace of the hat
 matrix is the sum of the filter factors. With $\lambda = 10$ on this design the direction with
-$d_6^2 \approx 1.06$ keeps less than a tenth of its weight while the leading directions keep
-over 75 %, and the effective degrees of freedom drop from 6 to about 4.4. The common error is
-to regularise the intercept, which is why the data here are centred.
+$d_6^2 \approx 0.88$ keeps 8 % of its weight while the other five keep 69–93 %, and the
+effective degrees of freedom drop from 6 to about 4.3. The common error is to regularise the
+intercept, which is why the data here are centred.
 """,
 )
 
@@ -1376,7 +1702,11 @@ check_close('lambda = 5 matches sklearn Lasso(alpha=5/n)', b5, Lasso(alpha=5.0 /
 check_close('lambda = 20 matches sklearn Lasso(alpha=20/n)', b20, Lasso(alpha=20.0 / _n, fit_intercept=False, tol=1e-12, max_iter=200_000).fit(_X, _y).coef_, tol=1e-5)
 check('a huge lambda zeroes every coefficient', b_big is not None and np.all(b_big == 0.0))
 check('lambda = 20 produces exact zeros (sparsity)', b20 is not None and np.any(b20 == 0.0))
-check_hash('hidden: number of non-zero coefficients at lambda = 20', int((np.abs(b20) > 1e-10).sum()) if b20 is not None else None, 'HASH5')
+try:
+    k20 = int((np.abs(np.asarray(b20, dtype=float)) > 1e-10).sum()) if b20 is not None else None
+except Exception:
+    k20 = None
+check_hash('hidden: number of non-zero coefficients at lambda = 20', k20, 'HASH5')
 """.replace("HASH5", h5),
     explanation_md=r"""
 Each coordinate update solves the one-dimensional lasso problem exactly: with the other
@@ -1491,8 +1821,16 @@ try:
 except Exception:
     b, nll_hat = None, None
 check_close('Newton converges to the MLE (0.623, 1.090)', b, np.array([0.6227, 1.0904]), tol=2e-3)
-check('the NLL at the MLE is below the NLL at beta = 0 (5 ln 2 = 3.466)', nll_hat is not None and nll_hat < 5 * np.log(2))
-check_hash('hidden: decision boundary -beta0/beta1 (3 decimals)', float(-b[0] / b[1]) if b is not None else None, 'HASH6A')
+try:
+    _below = nll_hat is not None and bool(nll_hat < 5 * np.log(2))
+except Exception:
+    _below = False
+try:
+    boundary = float(-b[0] / b[1])
+except Exception:
+    boundary = None
+check('the NLL at the MLE is below the NLL at beta = 0 (5 ln 2 = 3.466)', _below)
+check_hash('hidden: decision boundary -beta0/beta1 (3 decimals)', boundary, 'HASH6A')
 check_hash('hidden: minimised negative log-likelihood (3 decimals)', nll_hat, 'HASH6B')
 """.replace("HASH6A", h6a).replace("HASH6B", h6b),
     explanation_md=r"""
@@ -1571,13 +1909,14 @@ try:
     b1, v1 = bias_variance(1); b3, v3 = bias_variance(3); b9, v9 = bias_variance(9)
 except Exception:
     b1 = v1 = b3 = v3 = b9 = v9 = None
+_floats = all(isinstance(t, float) for t in (b1, v1, b3, v3, b9, v9))   # guards the comparisons below
 check('returns two Python floats', isinstance(b1, float) and isinstance(v1, float))
-check('degree 1: bias^2 is about 0.2 (a line cannot follow a sine)', b1 is not None and 0.15 < b1 < 0.26)
-check('degree 1: variance is small (< 0.06)', v1 is not None and v1 < 0.06)
-check('degree 3: bias^2 is small (< 0.03)', b3 is not None and b3 < 0.03)
-check('degree 3: variance between 0.005 and 0.05', v3 is not None and 0.005 < v3 < 0.05)
-check('degree 9: variance explodes (> 1)', v9 is not None and v9 > 1.0)
-check('bias^2 decreases with degree, variance increases', None not in (b1, b3, v3, v9) and b1 > b3 and v9 > v3)
+check('degree 1: bias^2 is about 0.2 (a line cannot follow a sine)', _floats and 0.15 < b1 < 0.26)
+check('degree 1: variance is small (< 0.06)', _floats and v1 < 0.06)
+check('degree 3: bias^2 is small (< 0.03)', _floats and b3 < 0.03)
+check('degree 3: variance between 0.005 and 0.05', _floats and 0.005 < v3 < 0.05)
+check('degree 9: variance explodes (> 1)', _floats and v9 > 1.0)
+check('bias^2 decreases with degree, variance increases', _floats and b1 > b3 and v9 > v3)
 """,
     explanation_md=r"""
 The decomposition is a statement about the distribution of $\hat f(x)$ over training sets,
@@ -1585,11 +1924,14 @@ so the simulation must hold the test point fixed and vary the training set — w
 what the loop does, with `preds[r]` holding one fitted curve per training set. The column
 mean of `preds` estimates $\bar f(x)$, its squared distance to the truth is the bias², and the
 column variance is the variance term; adding $\sigma^2 = 0.09$ reproduces the test error. The
-straight line has bias² near $0.20$ (the best linear approximation to a full period of a sine
-is nearly flat), the cubic reduces it to about $0.005$ at the price of a slightly larger
-variance, and degree 9 has variance in the units — the fitted curves swing wildly near the
-edges of $[0, 1]$ where the training points are sparse. A common error is to average the
-squared errors first and then look for the terms; the bias needs the *average prediction*.
+straight line has bias² near $0.20$ (the best line through one full period of a sine falls
+from about $0.95$ to $-0.95$ and misses both humps). The cubic reduces the bias² to about
+$0.005$, and its variance is even slightly smaller than the line's (about $0.017$ against
+$0.023$): a straight line forced through a sine depends strongly on which $x$-values happen to
+be sampled (concept guide, Section 8). Degree 9 has variance in the units — the fitted curves
+swing wildly near the edges of $[0, 1]$ where the training points are sparse. A common error
+is to average the squared errors first and then look for the terms; the bias needs the
+*average prediction*.
 """,
 )
 
@@ -1661,19 +2003,36 @@ try:
 except Exception:
     got10 = None
 check_close('cv_mse_ridge at lambda = 10 matches the reference', got10, _ref_cv(10.0), tol=1e-6)
-check('cv_errors has one entry per grid value', cv_errors is not None and np.shape(cv_errors) == lam_grid.shape)
-check('the CV curve is U-shaped (minimum strictly inside the grid)', cv_errors is not None and 0 < int(np.argmin(cv_errors)) < len(lam_grid) - 1)
-check('too little regularisation is worse than the best lambda by > 5%', cv_errors is not None and cv_errors[0] > 1.05 * np.min(cv_errors))
-check_hash('hidden: the selected lambda', float(best_lam) if best_lam is not None else None, 'HASH8')
+try:
+    _shape_ok = cv_errors is not None and np.shape(cv_errors) == lam_grid.shape
+except Exception:
+    _shape_ok = False
+check('cv_errors has one entry per grid value', _shape_ok)
+try:
+    _cv = np.asarray(cv_errors, dtype=float)
+    _u_shape = _shape_ok and 0 < int(np.argmin(_cv)) < len(lam_grid) - 1
+    _worse = _shape_ok and bool(_cv[0] > 1.05 * np.min(_cv))
+except Exception:
+    _u_shape = _worse = False
+check('the CV curve is U-shaped (minimum strictly inside the grid)', _u_shape)
+check('too little regularisation is worse than the best lambda by > 5%', _worse)
+try:
+    _best = float(best_lam)
+except Exception:
+    _best = None
+check_hash('hidden: the selected lambda', _best, 'HASH8')
 """.replace("HASH8", h8),
     explanation_md=r"""
 Each fold plays the role of fresh data once; averaging the five held-out errors estimates the
 true risk of "ridge with this $\lambda$" far better than the training error, which decreases
 monotonically as $\lambda \to 0$. With 65 features and 442 observations the curve is clearly
-U-shaped: at small $\lambda$ the many interaction terms fit noise, at very large $\lambda$ the
-model collapses towards predicting the mean. The minimiser is $\lambda = 100$ — about 1.5
-standard deviations of the target are explained — and the CV RMSE there is roughly 56 against
-59 for near-OLS. Two refinements matter in practice: standardising *inside* each training fold
+U-shaped: at small $\lambda$ the many interaction terms fit noise (and one column, `sex^2`,
+duplicates `sex`, so without a penalty the fit is not even unique), at very large $\lambda$ the
+model collapses towards predicting the mean. The minimiser is $\lambda = 100$, where the CV
+RMSE is about $55.6$ against $61.4$ for near-OLS ($\lambda = 0.01$). Relative to the target's
+standard deviation of 77 that is a cross-validated $R^2$ of about $1 - 55.6^2/77^2 \approx 0.48$:
+about half the variance of disease progression is predictable from these features. Two
+refinements matter in practice: standardising *inside* each training fold
 (done in the mini-project), and reporting the error of the chosen $\lambda$ from a *nested*
 loop, because the minimum of twelve noisy estimates is optimistic.
 """,
@@ -1686,26 +2045,32 @@ ex.add_conceptual(
     prompt_md=r"""
 A colleague fits a lasso to predict house prices from *floor area in square metres*,
 *distance to the city centre in kilometres* and *number of rooms*, without standardising, and
-reports that the lasso "selected" distance and rooms but set the floor-area coefficient to
-zero — "so area does not matter once you know the number of rooms". Floor areas run from 40 to
-250; distances from 0.5 to 30; rooms from 1 to 7.
+reports that the lasso "selected" floor area and distance but set the rooms coefficient to
+zero — "so the number of rooms does not matter once you know the area". Floor areas run from
+40 to 250; distances from 0.5 to 30; rooms from 1 to 7.
 
 1. Explain why the penalty $\lambda\sum_j|\beta_j|$ treats these three coefficients unfairly,
    and in which direction the unfairness goes.
 2. Explain what standardising the features changes about the fitted model and about the
    interpretation of the coefficients.
-3. The same colleague standardised the *target* as well and penalised the intercept. What goes
-   wrong?
+3. After standardising the features as in part 2, the same colleague also standardised the
+   *target* and let the penalty act on the intercept too. Does penalising the intercept do any
+   harm here, and when would it?
 """,
     answer_md=r"""
-1. The penalty charges the same $\lambda$ per unit of $|\beta_j|$ regardless of the units of
-   $x_j$. A feature with a large numerical range (area, up to 250) needs only a *small*
-   coefficient to have a large effect on the prediction, so its coefficient is cheap to keep and
-   cheap to shrink; a feature with a small range (rooms, 1–7) needs a large coefficient for the
-   same effect and is penalised far more. The direction here is subtle: area's coefficient is
-   small in absolute terms and so is *easily* driven to exactly zero by soft-thresholding, even
-   when its effect on the price is large, while the rooms coefficient survives. The selection
-   reflects units, not importance — re-measuring area in square feet would change the outcome.
+1. The penalty charges the same $\lambda$ per unit of $|\beta_j|$ whatever the units of $x_j$.
+   Write $\beta_j = \gamma_j/s_j$, where $s_j$ is the standard deviation of $x_j$ and $\gamma_j$
+   the effect of a one-standard-deviation change: the penalty becomes
+   $\sum_j(\lambda/s_j)\,|\gamma_j|$, so a lasso on raw features is a lasso on standardised
+   features with a different penalty for each. Floor area has the largest spread ($s \approx 60$
+   for areas between 40 and 250), so its effect per standard deviation is penalised least; rooms
+   has the smallest ($s \approx 2$), so the same effect costs it about 30 times as much.
+   Coordinate descent shows the same thing: a coefficient is set to exactly zero once
+   $|x_j^\top r| \le \lambda$, and $x_j^\top r$ scales with the spread of $x_j$. So rooms is the
+   first coefficient to be zeroed, whatever its real importance — and because area and rooms
+   are strongly correlated, once rooms is out, area absorbs its effect, which makes the
+   colleague's conclusion look plausible. The selection reflects units, not importance: measure
+   area in hectares ($s \approx 0.006$) and area would be the one dropped.
 2. Standardising ($z_j = (x_j - \bar x_j)/s_j$) puts every feature on the scale "one standard
    deviation", so $\lambda$ penalises *effect per standard deviation* equally across features;
    the same penalty then means the same thing for every coefficient. The fitted *predictions*
@@ -1713,12 +2078,15 @@ zero — "so area does not matter once you know the number of rooms". Floor area
    but the penalised fit genuinely changes, and the coefficients become comparable: "one
    standard deviation more area adds this many euros". To report effects in original units,
    divide each standardised coefficient by $s_j$.
-3. Standardising the target is harmless in itself (it rescales $\lambda$). Penalising the
-   intercept is not: the intercept carries the mean of $y$, and shrinking it towards zero biases
-   every prediction downwards (or towards whatever the arbitrary zero of the target is) for no
-   statistical benefit — there is no variance to trade for it, since $\bar y$ is estimated from
-   all $n$ points. Centre $X$ and $y$ (or use `fit_intercept=True`) so the intercept is $\bar y$
-   and is left alone.
+3. Standardising the target is harmless in itself (it only rescales $\lambda$). With the
+   features standardised as in part 2, the intercept penalty does no visible harm either: with
+   centred features and a standardised — hence centred — target, the intercept's best value is
+   0, so a penalty pulling it towards 0 never bites. It does harm as soon as something is not centred (raw features,
+   one-hot columns, a target with a non-zero mean): the intercept then has to carry
+   $\bar y - \bar x^\top\beta$, and shrinking it drags every prediction towards 0 for no
+   statistical benefit — there is no variance to trade for it, since the mean is estimated from
+   all $n$ points. Leave the intercept unpenalised (`fit_intercept=True`, or centre $X$ and $y$
+   yourself).
 """,
 )
 
@@ -1794,15 +2162,27 @@ except Exception:
     b = None
 _pr = PoissonRegressor(alpha=0.0, tol=1e-12, max_iter=10_000).fit(_X[:, 1:], _y / _t, sample_weight=_t)
 check_close('Newton matches sklearn PoissonRegressor with the offset expressed as rates + weights', b, np.r_[_pr.intercept_, _pr.coef_], tol=1e-5)
-check('score equations hold at the MLE: X^T (y - mu) = 0', b is not None and np.allclose(_X.T @ (_y - np.exp(np.log(_t) + _X @ b)), 0, atol=1e-6))
+try:
+    _score0 = b is not None and bool(np.allclose(_X.T @ (_y - np.exp(np.log(_t) + _X @ b)), 0, atol=1e-6))
+except Exception:
+    _score0 = False
+check('score equations hold at the MLE: X^T (y - mu) = 0', _score0)
 try:
     dev_toy = poisson_deviance(np.array([2., 0., 3.]), np.array([1.5, 0.5, 2.5]))
     dev_sat = poisson_deviance(np.array([2., 0., 3.]), np.array([2., 1e-9, 3.]))
 except Exception:
     dev_toy = dev_sat = None
 check_close('deviance of y = (2, 0, 3) against mu = (1.5, 0.5, 2.5) is 1.245', dev_toy, 1.24466, tol=1e-4)
-check('a (near-)saturated fit has deviance about 0', dev_sat is not None and abs(dev_sat) < 1e-6)
-check_hash('hidden: rate ratio exp(beta_urban) (3 decimals)', float(np.exp(b[2])) if b is not None else None, 'HASH10A')
+try:
+    _sat0 = dev_sat is not None and bool(abs(dev_sat) < 1e-6)
+except Exception:
+    _sat0 = False
+check('a (near-)saturated fit has deviance about 0', _sat0)
+try:
+    rr_urban = float(np.exp(b[2]))
+except Exception:
+    rr_urban = None
+check_hash('hidden: rate ratio exp(beta_urban) (3 decimals)', rr_urban, 'HASH10A')
 try:
     dev_fit = poisson_deviance(_y, np.exp(np.log(_t) + _X @ b))
 except Exception:
@@ -1819,7 +2199,11 @@ coefficient; the scikit-learn equivalent models the rate $y_i/t_i$ with weight $
 gives the same likelihood up to a constant. The deviance compares the fit to the saturated
 model that sets $\mu_i = y_i$; a zero count contributes $2\mu_i$ (its $y\log y$ term is zero by
 convention), which is why `np.where` is needed to avoid `0 * log(0)`. For well-specified Poisson
-data the deviance is close to $n - p$; a much larger value signals overdispersion.
+data with counts of this size (about 0.65 per policy here) the deviance is close to $n - p$, and
+a much larger value signals overdispersion. At much smaller expected counts, such as real claim
+frequencies of 0.05–0.15 per policy, the deviance stays well below $n - p$ even when the variance
+is twice the mean; compare the Pearson statistic $\sum_i(y_i - \mu_i)^2/\mu_i$ with $n - p$
+instead (concept guide, Section 7).
 """,
 )
 
@@ -1845,7 +2229,8 @@ ex.add(
     title="The leave-one-out shortcut for ridge",
     difficulty=3,
     prompt_md=r"""
-For any linear smoother $\hat y = Hy$ the leave-one-out cross-validation error is
+For OLS, ridge and other penalised least-squares fits $\hat y = Hy$ the leave-one-out
+cross-validation error is
 
 $$\operatorname{CV}_{\text{LOO}} = \frac1n\sum_{i=1}^{n}\left(\frac{y_i - \hat y_i}{1 - h_{ii}}\right)^2,$$
 
@@ -1939,8 +2324,9 @@ target = a measure of disease progression one year after baseline):
    outer-CV RMSE of OLS, ridge and lasso.
 3. **Final models.** Choose $\lambda$ for ridge and lasso by 5-fold CV (same rule) on the whole
    training set, refit, and compare the three coefficient vectors (standardised scale) in a
-   bar chart. Which features does the lasso drop? Relate it to the correlation between `s1`
-   and `s2`.
+   bar chart. Which features does the lasso drop? Relate it to the collinearity of the serum
+   measurements: `s1` and `s2` are correlated at 0.90, but how well is `s1` predicted by all
+   the other features together?
 4. **Honest test error with uncertainty.** Evaluate the final models on the 89 held-out test
    patients and report the test RMSE with a 95 % bootstrap confidence interval (resample the test
    residuals 2,000 times, Module 10).
@@ -1954,10 +2340,12 @@ target = a measure of disease progression one year after baseline):
   within the fold-to-fold noise (the three RMSEs are within a unit of each other here, while
   the fold-to-fold standard deviation is about 5).
 - The lasso sets some coefficients to exactly zero and you explain the pattern via
-  collinearity (`s1`/`s2` are correlated at 0.90 and their OLS coefficients nearly cancel, so
-  dropping them costs almost nothing once the other serum measures are in).
+  collinearity: `s1` is almost a linear combination of `s2`–`s5` ($R^2 \approx 0.98$ against the
+  other nine features; VIFs of about 55 and 38 for `s1` and `s2` on this training split), so
+  once `s3` and `s5` carry the serum information, dropping `s1` and `s2` raises the training
+  RMSE of OLS only from 53.3 to 53.9.
 - The test RMSE is reported with a bootstrap confidence interval, and you note that an interval
-  from 89 patients is wide (roughly ±7 units), so the models cannot be separated on the test set.
+  from 89 patients is wide (roughly ±6 to ±7 units), so the models cannot be separated on the test set.
 - (Bonus) Repeat with all 65 degree-2 polynomial features. Does ridge or lasso gain more from
   regularisation when the design is wider?
 """,
@@ -1982,11 +2370,15 @@ chosen $\lambda$. Expect outer-CV RMSEs of about 55 for all three methods — re
 helps little on 10 well-chosen features with 353 patients, which is itself a finding (the CV
 curve is almost flat up to $\lambda \approx 100$ for ridge and $\lambda \approx 1000$ for the
 lasso, which is why the one-SE rule picks large values). The final lasso keeps only `sex`,
-`bmi`, `bp`, `s3` and `s5` and drops `age`, `s1`, `s2`, `s4` and `s6`: `s1` and `s2` are
-correlated at $0.90$ (VIFs 59 and 39) and their large, opposite-signed OLS coefficients
-cancel almost perfectly, so the lasso can zero both at little cost once `s3` and `s5` carry
-the serum information. The test RMSE is about 54 with a bootstrap 95 % interval of width
-roughly 14 — far wider than the differences between methods.
+`bmi`, `bp`, `s3` and `s5` and drops `age`, `s1`, `s2`, `s4` and `s6`. The pair `s1`, `s2` is
+correlated at $0.90$, which on its own would explain a VIF of only about 5; the real reason is
+that `s1` is almost a linear combination of `s2`–`s5` ($R^2 = 0.98$ against the other nine
+features on the training split, VIFs about 55 and 38 for `s1` and `s2`). Their large,
+opposite-signed OLS coefficients mostly re-express information the other serum measures
+already carry, so once `s3` and `s5` are in, dropping `s1` and `s2` raises the training RMSE of
+OLS only from 53.3 to 53.9 and the lasso can zero both at little cost. The test RMSE is about
+54 with bootstrap 95 % intervals 11 to 15 units wide — far wider than the differences between
+methods.
 """,
     solution_code=PROJECT_DATA + r"""
 
@@ -2046,9 +2438,18 @@ for method in ("ols", "ridge", "lasso"):
     test_pred[method], coefs[method] = fit_predict(X_train, y_train, X_test, method, lam_final.get(method, 0.0))
 print("\nstandardised coefficients (feature: OLS / ridge / lasso):")
 for j, name in enumerate(feature_names):
-    print(f"  {name:4s} {coefs['ols'][j]:8.2f} {coefs['ridge'][j]:8.2f} {coefs['lasso'][j]:8.2f}" + ("   <- dropped by lasso" if coefs["lasso"][j] == 0 else ""))
+    print(f"  {name:4s} {coefs['ols'][j]:8.2f} {coefs['ridge'][j]:8.2f} {coefs['lasso'][j] + 0.0:8.2f}" + ("   <- dropped by lasso" if coefs["lasso"][j] == 0 else ""))
 Zs = (X_train - X_train.mean(0)) / X_train.std(0)
 print("correlation(s1, s2) on the training set: %.3f" % np.corrcoef(Zs[:, 4], Zs[:, 5])[0, 1])
+# how redundant is s1? R^2 of s1 on the other nine features, and the OLS training fit without s1 and s2
+A1 = np.column_stack([np.ones(len(Zs)), np.delete(Zs, 4, axis=1)])
+r2_s1 = 1 - np.sum((Zs[:, 4] - A1 @ np.linalg.lstsq(A1, Zs[:, 4], rcond=None)[0]) ** 2) / np.sum((Zs[:, 4] - Zs[:, 4].mean()) ** 2)
+yc_tr = y_train - y_train.mean()
+rmse_all = np.sqrt(np.mean((yc_tr - Zs @ np.linalg.lstsq(Zs, yc_tr, rcond=None)[0]) ** 2))
+Z8 = np.delete(Zs, [4, 5], axis=1)
+rmse_wo = np.sqrt(np.mean((yc_tr - Z8 @ np.linalg.lstsq(Z8, yc_tr, rcond=None)[0]) ** 2))
+print("R^2 of s1 on the other nine features: %.3f (VIF %.0f)" % (r2_s1, 1 / (1 - r2_s1)))
+print("training RMSE of OLS: %.2f with all ten features, %.2f without s1 and s2" % (rmse_all, rmse_wo))
 
 w = 0.27
 plt.bar(np.arange(10) - w, coefs["ols"], w, label="OLS")

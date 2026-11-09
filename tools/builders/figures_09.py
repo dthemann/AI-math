@@ -3,7 +3,7 @@
 Writes SVG files into part-3-probability/09-multivariate-probability/figures/,
 where README.md embeds them. Every number drawn is a worked-example number from
 the guide, recomputed here and checked against the value the guide prints, so
-picture and text agree exactly. The two scatter clouds use fixed seeds; the tail
+picture and text agree exactly. The three scatter clouds use fixed seeds; the tail
 curves of the copula figure are exact one-dimensional integrals, not simulations.
 
     python tools/builders/figures_09.py                     # (re)write every figure
@@ -123,6 +123,7 @@ def fig_cov_rectangles():
     boxed(ax2, (-0.5, (1 + ymean) / 2), "$(-1)(1/3) = -1/3$", color=DARK_ORANGE, fontsize=9.5)
     boxed(ax2, (0.5, (1 + ymean) / 2), "$(+1)(1/3) = +1/3$", color="C0", fontsize=9.5)
     boxed(ax2, (0, 0.27), "$(0)(-2/3) = 0$: width 0", color="C3", offset=(7, 0), ha="left", fontsize=9.5)
+    ax2.plot(0, ymean, "D", color="k", ms=5, zorder=6)                # the mean point, marked as in (a)
     boxed(ax2, (0, ymean), "mean $(0, 2/3)$", offset=(-6, -5), ha="right", va="top", fontsize=9.5)
     ax2.text(0, -0.28, "sum $= -1/3 + 0 + 1/3 = 0$, so $\\mathrm{Cov}(X, Y) = 0$;\n"
              "but $P(X = 1, Y = 1) = 1/3$, not $P(X = 1)\\,P(Y = 1) = 2/9$", ha="center", va="center", fontsize=9.5, bbox=CARD)
@@ -239,8 +240,8 @@ def fig_gaussian_conditioning():
 
     # (a) two regression lines bracket the long axis of the ellipse
     c95 = stats.chi2.ppf(0.95, 2)
-    ax1.plot(*ellipse(S, c95, mu), color=GREY, lw=1.2, label="95% ellipse")
-    ax1.plot(*ellipse(S, 1, mu), color=GREY, ls="--", lw=1.1, label="one-sd ellipse")
+    ax1.plot(*ellipse(S, 1, mu), color=GREY, lw=1.2, label="one-sd ellipse")             # solid / dashed as in Figure 2(a)
+    ax1.plot(*ellipse(S, c95, mu), color=GREY, ls="--", lw=1.1, label="95% ellipse")
     hh = np.array([145., 195.])
     ax1.plot(hh, mu[1] + bw * (hh - mu[0]), color="C0", lw=2.2, label=f"$\\mathbb{{E}}[W \\mid H]$: slope {bw:.2f} kg/cm")
     ww = np.array([42., 98.])
@@ -319,34 +320,35 @@ def fig_total_variance():
         ax1.annotate("", xy=(m, yb), xytext=(mean, yb), arrowprops=dict(arrowstyle="-|>", color="C3", lw=1.6, shrinkA=0, shrinkB=0), zorder=5)
         boxed(ax1, ((m + mean) / 2, yb), f"${m - mean:+.0f}$", color="C3", offset=(0, -9), fontsize=10)
     ax1.plot([mean, mean], [yb - 0.006, 0.112], "--", color="k", lw=1)
-    boxed(ax1, (mean, 0.112), f"$\\mathbb{{E}}[Y] = {mean:.0f}$", offset=(0, 7), fontsize=9.5)
+    boxed(ax1, (mean, 0.112), f"$\\mathbb{{E}}[Y] = {mean:.0f}$", offset=(-6, 7), fontsize=9.5)
     ax1.text(31.6, 0.083, f"within: ${pA:g}({vA:.0f}) + {pB:g}({vB:.0f}) = {within:.0f}$\n"
              f"between: ${pA:g}(-4)^2 + {pB:g}(+6)^2 = {between:.0f}$\ntotal: $\\mathrm{{Var}}(Y) = {total:.0f}$",
              ha="right", va="center", ma="left", fontsize=9, bbox=CARD)
     ax1.set_xlim(0, 32); ax1.set_ylim(-0.027, 0.15); ax1.set_yticks([0, 0.05, 0.10, 0.15])
     ax1.legend(loc="upper right", fontsize=9, borderaxespad=0.3)
-    ax1.set_title(f"(a) Insurer: $\\mathrm{{Var}}(Y) = {total:.0f}$ = within {within:.0f} (spread of each hump)\n"
-                  f"+ between {between:.0f} (spread of the hump centres)")
+    ax1.set_title(f"(a) Insurer: $\\mathrm{{Var}}(Y) = {total:.0f}$ $=$ within {within:.0f} (spread of each hump)\n"
+                  f"$+$ between {between:.0f} (spread of the hump centres)")
     ax1.set_xlabel("annual claims (thousands)"); ax1.set_ylabel("density (humps scaled by their shares)")
 
-    # (b) the split as shares of the total
+    # (b) the split as shares of the total, coloured like the cues in (a): grey for within (the black sd
+    # arrows), red for between (the red offsets); reusing A's and B's fills would tie A to within, B to between
     rows = [("insurer\nsegments", within / total, f"{within:.0f}", f"{between:.0f}"),
             ("Gaussian example:\n$X_1$ given $X_2$", g_within / 2, f"{g_within:.0f}", f"{g_between:.0f}"),
             ("CUPED,\n$\\rho = 0.5$", 1 - cuped_rho2, f"${1 - cuped_rho2:g}\\sigma^2$", f"${cuped_rho2:g}\\sigma^2$")]
     ypos = np.arange(len(rows))[::-1]
     for y, (_, sw, tw, tb) in zip(ypos, rows):
-        ax2.barh(y, sw, height=0.6, color="C0", alpha=0.45, ec="white", lw=1.5)
-        ax2.barh(y, 1 - sw, left=sw, height=0.6, color="C1", alpha=0.45, ec="white", lw=1.5, hatch="///")
+        ax2.barh(y, sw, height=0.6, color="0.6", alpha=0.45, ec="white", lw=1.5)
+        ax2.barh(y, 1 - sw, left=sw, height=0.6, color="C3", alpha=0.3, ec="white", lw=1.5, hatch="///")
         boxed(ax2, (sw / 2, y), tw, fontsize=10)
         boxed(ax2, (sw + (1 - sw) / 2, y), tb, fontsize=10)
-        label(ax2, (sw, y + 0.3), f"$R^2 = {1 - sw:.0%}$".replace("%", "\\%"), offset=(0, 2), ha="left", fontsize=9)
+        label(ax2, (sw, y + 0.3), f"$R^2 = {1 - sw:.0%}$".replace("%", "\\%"), color="C3", offset=(0, 2), ha="left", fontsize=9)
     ax2.set_yticks(ypos); ax2.set_yticklabels([r[0] for r in rows])
     ax2.set_xlim(0, 1); ax2.set_ylim(-0.55, 2.8)
     ax2.grid(axis="y", visible=False)
-    ax2.legend(handles=[Patch(fc="C0", alpha=0.45, label="within: $\\mathbb{E}[\\mathrm{Var}(Y \\mid X)]$"),
-                        Patch(fc="C1", alpha=0.45, hatch="///", label="between: $\\mathrm{Var}(\\mathbb{E}[Y \\mid X])$")],
+    ax2.legend(handles=[Patch(fc="0.6", alpha=0.45, label="within: $\\mathbb{E}[\\mathrm{Var}(Y \\mid X)]$"),
+                        Patch(fc="C3", alpha=0.3, hatch="///", label="between: $\\mathrm{Var}(\\mathbb{E}[Y \\mid X])$")],
                loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2, fontsize=9, frameon=False, columnspacing=1.0, handlelength=1.5)
-    ax2.set_title("(b) How much of the variance knowing $X$\nexplains: $R^2$ = between / total")
+    ax2.set_title("(b) How much of the variance knowing $X$\nexplains: $R^2$ $=$ between / total")
     ax2.set_xlabel("share of $\\mathrm{Var}(Y)$"); ax2.set_ylabel("example")
     fig.tight_layout()
     return fig
@@ -397,7 +399,7 @@ def fig_simpsons_paradox():
         ax2.plot([s, s], [ya, yb], "o", mfc="white", mec="k", ms=6, zorder=5, ls="none")
     leader(ax2, (0.8, MA), (0.99, 0.84), f"A on its test\nset: {MA:.1%}", color="C0", ha="right", fontsize=fs)
     leader(ax2, (0.2, MB), (0.01, 0.975), f"B on its test set: {MB:.1%}", color=DARK_ORANGE, fontsize=fs)
-    ax2.text(0.02, 0.66, f"deployed\n70/30:\nA {MA3:.1%}\nB {MB3:.1%}", ha="left", va="center", fontsize=fs)
+    ax2.text(0.02, 0.66, f"deployed\n70/30, i.e.\n30% hard:\nA {MA3:.1%}\nB {MB3:.1%}", ha="left", va="center", fontsize=fs)
     ax2.text(0.525, 0.645, f"50/50 mix:\nA {MA5:.1%}\nB {MB5:.1%}", ha="left", va="center", fontsize=fs)
     ax2.set_xlim(0, 1); ax2.set_ylim(0.6, 1.02); ax2.set_yticks(np.arange(0.6, 1.01, 0.1))
     ax2.legend(loc="upper right", fontsize=fs, borderaxespad=0.3)
@@ -416,7 +418,7 @@ def fig_simpsons_paradox():
         ax3.text(5.0, y0 + 0.62, f"{role}\n{verdict}", ha="left", va="center", fontsize=fs)
 
     graph(7.4, [("S", "T"), ("S", "R"), ("T", "R")], "confounder:", "stratify; the\nstrata are right")
-    graph(3.7, [("T", "S"), ("S", "R"), ("T", "R")], "mediator:", "do not stratify; it\nremoves real effect")
+    graph(3.7, [("T", "S"), ("S", "R"), ("T", "R")], "mediator:", "do not stratify; it\nremoves part of\nthe real effect")
     graph(0.0, [("T", "S"), ("R", "S")], "collider:", "do not stratify;\nit invents a link")
     ax3.set_xlim(0, 10); ax3.set_ylim(-0.5, 9.5); ax3.set_aspect("equal")
     ax3.grid(False); ax3.set_xticks([]); ax3.set_yticks([])

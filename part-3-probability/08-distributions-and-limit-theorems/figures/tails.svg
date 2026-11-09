@@ -2991,54 +2991,32 @@ z
     </g>
    </g>
    <g id="patch_10">
-    <path d="M 184.570516 149.893706 
-Q 153.513 119.128813 122.455484 88.36392 
+    <path d="M 158.596609 150.123693 
+Q 140.423431 119.320406 122.250254 88.517119 
 " style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linecap: round"/>
    </g>
    <g id="text_22">
     <g id="patch_11">
-     <path d="M 155.715597 184.924496 
-L 248.790597 184.924496 
-Q 250.490597 184.924496 250.490597 183.224496 
-L 250.490597 151.594867 
-Q 250.490597 149.894867 248.790597 149.894867 
-L 155.715597 149.894867 
-Q 154.015597 149.894867 154.015597 151.594867 
-L 154.015597 183.224496 
-Q 154.015597 184.924496 155.715597 184.924496 
+     <path d="M 159.464565 184.924496 
+L 274.639565 184.924496 
+Q 276.339565 184.924496 276.339565 183.224496 
+L 276.339565 151.594867 
+Q 276.339565 149.894867 274.639565 149.894867 
+L 159.464565 149.894867 
+Q 157.764565 149.894867 157.764565 151.594867 
+L 157.764565 183.224496 
+Q 157.764565 184.924496 159.464565 184.924496 
 z
 " style="fill: #ffffff; opacity: 0.9"/>
     </g>
-    <!-- at $x = 5$: Markov $\leq 0.2$, -->
-    <g transform="translate(155.715597 158.905697) scale(0.085 -0.085)">
+    <!-- at $x = 5$: Markov bound 0.2, -->
+    <g transform="translate(159.464565 158.905697) scale(0.085 -0.085)">
      <defs>
-      <path id="Cmsy10-e" d="M 653 -878 
-Q 600 -878 565 -837 
-Q 531 -797 531 -750 
-Q 531 -697 565 -659 
-Q 600 -622 653 -622 
-L 4325 -622 
-Q 4375 -622 4408 -659 
-Q 4441 -697 4441 -750 
-Q 4441 -797 4408 -837 
-Q 4375 -878 4325 -878 
-L 653 -878 
-z
-M 594 2113 
-Q 531 2131 531 2222 
-Q 531 2303 616 2338 
-L 4269 4063 
-Q 4281 4072 4313 4072 
-Q 4366 4072 4403 4034 
-Q 4441 3997 4441 3944 
-Q 4441 3859 4366 3828 
-L 959 2222 
-L 4384 603 
-Q 4441 572 4441 494 
-Q 4441 438 4403 402 
-Q 4366 366 4313 366 
-Q 4281 366 4269 378 
-L 594 2113 
+      <path id="DejaVuSans-11" d="M 684 794 
+L 1344 794 
+L 1344 0 
+L 684 0 
+L 684 794 
 z
 " transform="scale(0.015625)"/>
      </defs>
@@ -3057,14 +3035,19 @@ z
      <use xlink:href="#DejaVuSans-52" transform="translate(665.101677 0.015625)"/>
      <use xlink:href="#DejaVuSans-59" transform="translate(726.283318 0.015625)"/>
      <use xlink:href="#DejaVuSans-3" transform="translate(785.463005 0.015625)"/>
-     <use xlink:href="#Cmsy10-e" transform="translate(837.250172 0.015625)"/>
-     <use xlink:href="#Cmr10-28" transform="translate(934.935776 0.015625)"/>
-     <use xlink:href="#Cmmi10-33" transform="translate(984.935776 0.015625)"/>
-     <use xlink:href="#Cmr10-31" transform="translate(1012.621323 0.015625)"/>
-     <use xlink:href="#DejaVuSans-f" transform="translate(1062.621323 0.015625)"/>
+     <use xlink:href="#DejaVuSans-45" transform="translate(817.250114 0.015625)"/>
+     <use xlink:href="#DejaVuSans-52" transform="translate(880.726677 0.015625)"/>
+     <use xlink:href="#DejaVuSans-58" transform="translate(941.908318 0.015625)"/>
+     <use xlink:href="#DejaVuSans-51" transform="translate(1005.287224 0.015625)"/>
+     <use xlink:href="#DejaVuSans-47" transform="translate(1068.66613 0.015625)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(1132.142693 0.015625)"/>
+     <use xlink:href="#DejaVuSans-13" transform="translate(1163.929802 0.015625)"/>
+     <use xlink:href="#DejaVuSans-11" transform="translate(1227.552849 0.015625)"/>
+     <use xlink:href="#DejaVuSans-15" transform="translate(1259.339958 0.015625)"/>
+     <use xlink:href="#DejaVuSans-f" transform="translate(1322.963005 0.015625)"/>
     </g>
     <!-- truth $e^{-5} = 0.0067$, -->
-    <g transform="translate(155.715597 170.129349) scale(0.085 -0.085)">
+    <g transform="translate(159.464565 170.129349) scale(0.085 -0.085)">
      <defs>
       <path id="Cmr10-45" d="M 1600 -141 
 Q 1203 -141 937 70 
@@ -3169,7 +3152,7 @@ z
      <use xlink:href="#DejaVuSans-f" transform="translate(826.292235 0.084203)"/>
     </g>
     <!-- 30 times smaller -->
-    <g transform="translate(155.715597 180.331673) scale(0.085 -0.085)">
+    <g transform="translate(159.464565 180.331673) scale(0.085 -0.085)">
      <use xlink:href="#DejaVuSans-16"/>
      <use xlink:href="#DejaVuSans-13" transform="translate(63.625 0)"/>
      <use xlink:href="#DejaVuSans-3" transform="translate(127.25 0)"/>
@@ -3213,15 +3196,6 @@ L 404.469546 35.864082
      <g id="text_23">
       <!-- 0.003 -->
       <g transform="translate(390.155483 269.233828) scale(0.1 -0.1)">
-       <defs>
-        <path id="DejaVuSans-11" d="M 684 794 
-L 1344 794 
-L 1344 0 
-L 684 0 
-L 684 794 
-z
-" transform="scale(0.015625)"/>
-       </defs>
        <use xlink:href="#DejaVuSans-13"/>
        <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
        <use xlink:href="#DejaVuSans-13" transform="translate(95.40625 0)"/>

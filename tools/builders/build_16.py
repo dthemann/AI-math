@@ -1,7 +1,7 @@
 """Builder for Module 16 — Neural Networks from Scratch.
 
 Generates lesson.ipynb, exercises.ipynb and solutions.ipynb into the module folder.
-Run from the repository root:  python3 _authoring/builders/build_16.py
+Run from the repository root:  python3 tools/builders/build_16.py
 """
 import math
 import pathlib
@@ -21,15 +21,17 @@ MOD = ROOT / "part-6-deep-learning-and-modern-ai/16-neural-networks-from-scratch
 nb = Notebook("Module 16 — Neural Networks from Scratch")
 
 nb.md(r"""
-This notebook builds a multi-layer perceptron in NumPy, piece by piece: a hidden layer that solves XOR,
-an activation gallery with derivatives, the batch-first forward pass, the softmax cross-entropy loss and
-its gradient, `Dense`/`ReLU`/`MLP` classes with a gradient-checked backward pass, SGD and Adam, a complete
-training loop that reaches about 97 percent test accuracy on the `load_digits` images in a couple of
-seconds, and then the experiments behind the design rules: initialisation scale, vanishing gradients,
+This notebook builds a multi-layer perceptron in NumPy, piece by piece: a hidden layer that solves XOR
+(and the change of coordinates that makes it work), ramps and bumps of ReLUs as the picture behind universal
+approximation, an activation gallery with derivatives, the batch-first forward pass, the softmax cross-entropy
+loss and its gradient, `Dense`/`ReLU`/`MLP` classes with a gradient-checked backward pass, SGD and Adam, a
+complete training loop that reaches about 98 percent test accuracy on the `load_digits` images in under a
+second, and then the experiments behind the design rules: initialisation scale, vanishing gradients,
 residual connections, batch normalisation, dropout and convolution-as-a-matrix.
 
 Read the [concept guide](README.md) first, or keep it open alongside: the section numbers below match
-its numbered concepts. **Conventions:** data matrices are `(n_samples, n_features)`, a layer computes
+its numbered concepts, except that the training loop of the guide's Section 9 comes early — as the digits
+subsection at the end of Section 5 — so that later sections can use it. **Conventions:** data matrices are `(n_samples, n_features)`, a layer computes
 `X @ W + b` with `W` of shape `(n_in, n_out)`, and `G` always denotes the gradient of the loss with
 respect to the quantity a layer produced.
 """)
@@ -51,7 +53,7 @@ nb.md(r"""
 A single affine unit $\hat y = \sigma(x^\top w + b)$ draws one straight line. XOR — true for $(0,1)$ and $(1,0)$,
 false for $(0,0)$ and $(1,1)$ — cannot be separated by any line (add the two positive-point inequalities
 and the two negative-point inequalities and you get a contradiction). Let us watch logistic regression
-fail, then add a hidden layer of two units and watch it succeed.
+fail, then add a hidden layer of four tanh units and watch it succeed.
 
 $$
 f(x) = \tanh(x W_1 + b_1)\, W_2 + b_2, \qquad W_1 \in \mathbb{R}^{2 \times h},\ W_2 \in \mathbb{R}^{h \times 1}.
@@ -92,26 +94,120 @@ gx, gy = np.meshgrid(np.linspace(-0.5, 1.5, 120), np.linspace(-0.5, 1.5, 120))
 grid = np.c_[gx.ravel(), gy.ravel()]
 p_lin = sigmoid(grid @ w + b).reshape(gx.shape)
 p_net = sigmoid((np.tanh(grid @ W1 + b1) @ W2 + b2)[:, 0]).reshape(gx.shape)
-fig, axes = plt.subplots(1, 2, figsize=(10, 4))
+fig, axes = plt.subplots(1, 2, figsize=(10, 4), layout="constrained")
 for ax, P, title in zip(axes, [p_lin, p_net], ["logistic regression (no hidden layer)", f"MLP with {h} tanh hidden units"]):
     cs = ax.contourf(gx, gy, P, levels=20, cmap="coolwarm", vmin=0, vmax=1)
     ax.contour(gx, gy, P, levels=[0.5], colors="k")
     ax.scatter(X_xor[:, 0], X_xor[:, 1], c=y_xor, cmap="coolwarm", s=120, edgecolor="k", vmin=0, vmax=1)
-    ax.set_title(title); ax.set_xlabel("x1"); ax.set_ylabel("x2")
+    ax.set_title(title); ax.set_xlabel("x1"); ax.set_ylabel("x2"); ax.set_aspect("equal")
+axes[0].text(0.5, 0.5, "P(y = 1) = 0.5 everywhere\n(w = 0, b = 0)", transform=axes[0].transAxes, ha="center", va="center")
 fig.colorbar(cs, ax=axes, label="P(y = 1)", shrink=0.8)
 plt.show()
 """)
 
 nb.md(r"""
 Logistic regression ends at the uninformed loss $\ln 2 = 0.693$ with its weights at zero — the best a
-line can do is predict 0.5 everywhere. The hidden layer bends the decision surface into a band around
-the diagonal and reaches 100 percent with a dozen parameters. Every hidden unit is itself a line in
-input space; the output layer combines *which side of which lines* a point lies on. That is the entire
-idea of a neural network; the rest of this notebook is about doing it with matrices, fast and stably.
+line can do is predict 0.5 everywhere, so the left panel is one flat colour with no decision boundary at
+all. The hidden layer bends the decision surface into a band around the diagonal and reaches 100 percent
+with 17 parameters.
 
-**Try it yourself:** set `h = 2` (the minimum) and re-run a few times with different seeds — it works for
-some initialisations and gets stuck for others. Then try `h = 16`: does more width make the optimisation
-easier or harder?
+Every hidden unit is itself a line in input space; the output layer combines *which side of which lines* a
+point lies on. The four trained tanh units are hard to read, so take the concept guide's hand-built solution
+instead: two ReLU units with $W_1 = \begin{pmatrix} 1 & 1 \\ 1 & 1 \end{pmatrix}$, $b_1 = (0, -1)$ and output weights
+$w_2 = (1, -2)$. Plot the four points before and after the hidden layer:
+""")
+
+nb.code(r"""
+W1_hand = np.array([[1., 1.], [1., 1.]]); b1_hand = np.array([0., -1.]); w2_hand = np.array([1., -2.])
+H_hand = np.maximum(X_xor @ W1_hand + b1_hand, 0.0)          # hidden coordinates of the four XOR points
+print("hidden coordinates A1, one row per point (0,0), (0,1), (1,0), (1,1):\n", H_hand)
+print("output A1 @ w2 =", H_hand @ w2_hand, "  (XOR labels", y_xor, ")")
+
+fig, axes = plt.subplots(1, 2, figsize=(10, 4.2), layout="constrained")
+ax = axes[0]
+t = np.array([-0.5, 1.5])
+ax.plot(t, -t, "-", color="tab:green", label="unit 1 switches on: x1 + x2 = 0")
+ax.plot(t, 1 - t, "-", color="tab:purple", label="unit 2 switches on: x1 + x2 = 1")
+ax.fill_between(t, 0.5 - t, 1.5 - t, color="tab:red", alpha=0.12, label="output > 0.5: 0.5 < x1 + x2 < 1.5")
+ax.scatter(X_xor[:, 0], X_xor[:, 1], c=y_xor, cmap="coolwarm", s=140, edgecolor="k", vmin=0, vmax=1, zorder=3)
+ax.set_xlim(-0.5, 1.5); ax.set_ylim(-0.5, 1.5); ax.set_aspect("equal")
+ax.set_title("Input space: no line separates red from blue"); ax.set_xlabel("x1"); ax.set_ylabel("x2")
+ax.legend(fontsize=8, loc="upper right")
+ax = axes[1]
+a1 = np.array([-0.5, 2.5])
+ax.fill_between(a1, (a1 - 0.5) / 2, -0.5, color="tab:red", alpha=0.12, label="a1 - 2 a2 > 0.5: predict 1")
+ax.plot(a1, (a1 - 0.5) / 2, "k-", label="output line a1 - 2 a2 = 0.5")
+s_line = np.array([-0.5, 0.0, 1.0, 2.5])                       # s = x1 + x2; every input with the same s lands on one point
+ax.plot(np.maximum(s_line, 0), np.maximum(s_line - 1, 0), "--", color="gray", lw=1.5,
+        label="where the whole input plane\nlands (s = x1 + x2)")
+ax.scatter(H_hand[:, 0], H_hand[:, 1], c=y_xor, cmap="coolwarm", s=140, edgecolor="k", vmin=0, vmax=1, zorder=3)
+ax.annotate("(0,1) and (1,0)\nboth land here", (1, 0), xytext=(1.2, -0.42), arrowprops=dict(arrowstyle="->"), fontsize=9)
+ax.annotate("(1,1)", (2, 1), xytext=(1.55, 1.2), fontsize=9); ax.annotate("(0,0)", (0, 0), xytext=(0.05, 0.15), fontsize=9)
+ax.set_xlim(-0.5, 2.5); ax.set_ylim(-0.5, 1.5); ax.set_aspect("equal")
+ax.set_title("Hidden space: one line now separates them")
+ax.set_xlabel("a1 = ReLU(x1 + x2)"); ax.set_ylabel("a2 = ReLU(x1 + x2 - 1)"); ax.legend(fontsize=8, loc="upper left")
+plt.show()
+""")
+
+nb.md(r"""
+**Notice that** the shaded band of the input plane, $0.5 < x_1 + x_2 < 1.5$, where this network outputs more than 0.5,
+has become a straight cut: the hidden layer *moves* the points, folding
+the whole input plane onto one bent line (dashed; the guide's Figure 1(b)), which crosses the output line at $s = 0.5$
+and $s = 1.5$, the two edges of the band. $(0,1)$ and $(1,0)$ both land on
+$(1, 0)$, $(1,1)$ is pushed out to $(2, 1)$, and in these coordinates the single output line $a_1 - 2a_2 = 0.5$
+separates the classes, which the XOR argument proved impossible in the input plane. The two positive points sit
+exactly on unit 2's switch-on line, which is why that unit is 0 for them.
+
+How far does this go? Two ReLUs make a *ramp*, $\mathrm{ReLU}(x - a) - \mathrm{ReLU}(x - a - \delta)$, two ramps make a
+*bump*, and a weighted sum of ramps is any piecewise-linear curve — the intuition behind the universal approximation
+theorem. `relu_interpolant` below builds the one-hidden-layer ReLU network with $m$ units that joins up the values of
+$g(x) = x^2$ at the knots $0, 1/m, \dots, 1$; its output weights are the changes of slope at the knots.
+""")
+
+nb.code(r"""
+relu_u = lambda x: np.maximum(x, 0.0)
+ramp = lambda x, a, d: relu_u(x - a) - relu_u(x - a - d)        # 0 left of a, rises to d at a + d, flat after
+xs = np.linspace(0, 1, 401)                                     # contains every segment midpoint used below
+
+def relu_interpolant(m, g=lambda x: x ** 2):
+    # one-hidden-layer ReLU network with m units that interpolates g at the knots 0, 1/m, ..., 1
+    knots = np.linspace(0, 1, m + 1)
+    slopes = np.diff(g(knots)) / np.diff(knots)                 # slope of each linear piece
+    c = np.r_[slopes[0], np.diff(slopes)]                       # output weights = changes of slope at the knots
+    f = lambda x: g(knots[0]) + relu_u(x[:, None] - knots[:-1]) @ c
+    return f, c
+
+fig, axes = plt.subplots(1, 2, figsize=(11, 4))
+axes[0].plot(xs, relu_u(xs - 0.3), label="ReLU(x - 0.3)")
+axes[0].plot(xs, ramp(xs, 0.3, 0.1), label="ramp = ReLU(x - 0.3) - ReLU(x - 0.4)")
+axes[0].plot(xs, ramp(xs, 0.3, 0.1) - ramp(xs, 0.6, 0.1), lw=2.5, label="bump = ramp at 0.3 - ramp at 0.6")
+axes[0].set_ylim(-0.05, 0.4); axes[0].set_title("Building blocks: 2 ReLUs = ramp, 4 ReLUs = bump")
+axes[0].set_xlabel("x"); axes[0].set_ylabel("unit output"); axes[0].legend(fontsize=8); axes[0].grid(alpha=0.3)
+axes[1].plot(xs, xs ** 2, "k--", lw=1.5, label="target g(x) = x^2")
+for m in (2, 4, 8):
+    f_m, _ = relu_interpolant(m)
+    axes[1].plot(xs, f_m(xs), label=f"{m} hidden ReLUs: max error {np.max(np.abs(f_m(xs) - xs ** 2)):.4f}")
+axes[1].set_title("Sum of ramps = piecewise-linear approximation")
+axes[1].set_xlabel("x"); axes[1].set_ylabel("network output f(x)"); axes[1].legend(fontsize=8); axes[1].grid(alpha=0.3)
+plt.show()
+for m in (2, 4, 8, 50):
+    f_m, c_m = relu_interpolant(m)
+    print(f"m = {m:2d} hidden units: max |f - x^2| = {np.max(np.abs(f_m(xs) - xs ** 2)):.6f}   1/(4 m^2) = {1 / (4 * m ** 2):.6f}"
+          + (f"   output weights {c_m}" if m == 2 else ""))
+""")
+
+nb.md(r"""
+**Notice that** two ReLUs make a ramp and four make a bump, and that the error of the fit falls exactly as
+$1/(4m^2)$ — 0.0625, 0.0156 and 0.0039 for 2, 4 and 8 hidden units (0.0001 for 50). The $m = 2$ network is the
+guide's $0.5\,\mathrm{ReLU}(x) + \mathrm{ReLU}(x - 0.5)$. That is the universal approximation theorem in one picture;
+it says nothing about whether gradient descent would find these weights. Hidden units that compute useful new
+coordinates, and enough of them: that is the entire idea of a neural network. The rest of this notebook is about
+doing it with matrices, fast and stably.
+
+**Try it yourself:** in the first XOR cell set `h = 2` (the minimum) and re-run it a few times — it works for some
+initialisations and gets stuck for others. Then try `h = 16`: does more width make the optimisation easier or
+harder? And pass `g=lambda x: np.sin(2 * np.pi * x)` to `relu_interpolant` (and measure the error against
+`np.sin(2 * np.pi * xs)` instead of `xs ** 2`): does it still fall like $1/m^2$?
 """)
 
 # ---------------------------------------------------------------- Section 2
@@ -138,13 +234,16 @@ ACTS = {   # name: (function, analytic derivative)
     "GELU":       (lambda z: z * Phi(z),               lambda z: Phi(z) + z * phi(z)),
 }
 z = np.linspace(-5, 5, 400)
+STYLE = {"ReLU": dict(lw=4, alpha=0.45), "leaky ReLU": dict(ls="--")}   # leaky ReLU is drawn on top of ReLU: keep both visible
 fig, axes = plt.subplots(1, 2, figsize=(11, 4))
 for name, (f, df) in ACTS.items():
-    axes[0].plot(z, f(z), label=name); axes[1].plot(z, df(z), label=name)
+    axes[0].plot(z, f(z), label=name, **STYLE.get(name, {})); axes[1].plot(z, df(z), label=name, **STYLE.get(name, {}))
 axes[0].set_title("activation functions"); axes[1].set_title("their derivatives")
+axes[0].set_ylabel(r"$\phi(z)$"); axes[1].set_ylabel(r"$\phi'(z)$")
 for ax in axes:
-    ax.set_xlabel("pre-activation z"); ax.axhline(0, color="gray", lw=0.5); ax.grid(alpha=0.3)
-axes[0].set_ylim(-1.5, 5); axes[1].set_ylim(-0.3, 1.3); axes[1].axhline(0.25, color="gray", ls=":", lw=1); axes[1].legend(fontsize=8)
+    ax.set_xlabel("pre-activation z"); ax.axhline(0, color="gray", lw=0.5); ax.grid(alpha=0.3); ax.legend(fontsize=8, loc="upper left")
+axes[0].set_ylim(-1.5, 5); axes[1].set_ylim(-0.3, 1.3)
+axes[1].axhline(0.25, color="gray", ls=":", lw=1); axes[1].text(4.9, 0.27, "max sigmoid' = 1/4", fontsize=8, ha="right")
 plt.show()
 
 zs = np.array([-2.0, 0.3, 2.0]); hh = 1e-6
@@ -246,7 +345,7 @@ for idx in np.ndindex(Zr.shape):
     G_num[idx] = (softmax_ce(Zp, yr)[0] - softmax_ce(Zm, yr)[0]) / (2 * hh)
 print(f"max |(P - Y)/n - central difference| = {np.max(np.abs(G_r - G_num)):.1e}")
 big = np.array([[1000.0, 999.0, -1000.0]])
-with np.errstate(over="ignore"):
+with np.errstate(over="ignore", invalid="ignore"):         # silence the inf and inf/inf warnings we are demonstrating
     naive = np.exp(big) / np.exp(big).sum()
 print(f"logits {big[0]}: stable loss = {softmax_ce(big, np.array([0]))[0]:.4f} (= ln(1 + e^-1));  naive softmax = {naive[0]}")
 """)
@@ -263,12 +362,15 @@ nb.code(r"""
 zz = np.linspace(-8, 8, 400); y1 = 1.0
 grad_ce = sigmoid(zz) - y1                               # BCE on the logit
 grad_mse = 2 * (sigmoid(zz) - y1) * sigmoid(zz) * (1 - sigmoid(zz))
+z0 = -5.0
+ce0 = sigmoid(z0) - y1; mse0 = 2 * (sigmoid(z0) - y1) * sigmoid(z0) * (1 - sigmoid(z0))
 plt.plot(zz, np.abs(grad_ce), label="|dL/dz|, sigmoid + cross-entropy")
 plt.plot(zz, np.abs(grad_mse), label="|dL/dz|, sigmoid + squared error")
+plt.axvline(z0, color="gray", ls=":", lw=1)
+plt.annotate(f"z = {z0:g}: {ce0 / mse0:.0f}x smaller", (z0, abs(mse0)), xytext=(-7.8, 0.06), arrowprops=dict(arrowstyle="->"), fontsize=9)
 plt.xlabel("logit z (true label y = 1)"); plt.ylabel("gradient magnitude"); plt.yscale("log")
 plt.title("Confidently wrong (z << 0): squared error stops learning"); plt.legend(); plt.grid(alpha=0.3); plt.show()
-z0 = -5.0
-print(f"at z = {z0}: CE gradient {sigmoid(z0) - 1:.4f}, MSE gradient {2 * (sigmoid(z0) - 1) * sigmoid(z0) * (1 - sigmoid(z0)):.4f}, ratio {(sigmoid(z0) - 1) / (2 * (sigmoid(z0) - 1) * sigmoid(z0) * (1 - sigmoid(z0))):.0f}x")
+print(f"at z = {z0}: CE gradient {ce0:.4f}, MSE gradient {mse0:.4f}, ratio {ce0 / mse0:.0f}x")
 """)
 
 nb.md(r"""
@@ -349,8 +451,10 @@ print(f"loss = {loss}\nG2 = dL/dZ2 =\n{G2}\ndW2 =\n{L2.dW}\ndb2 = {L2.db}\nG1 = 
 
 nb.md(r"""
 Every number matches the hand calculation in the concept guide: $\partial\mathcal{L}/\partial W_2 = (0.2, -0.01)^\top$,
-$\partial\mathcal{L}/\partial b_2 = 0.25$, and the zero in the bottom-right of $\partial\mathcal{L}/\partial W_1$ — that weight is reached
-only through the dead unit of example 2. Now the step you should never skip: a gradient check with central
+$\partial\mathcal{L}/\partial b_2 = 0.25$, and the zero in the bottom-right of $\partial\mathcal{L}/\partial W_1$: example 1 reaches that
+weight through an active unit but has $x_3 = 0$, and example 2 has $x_3 = -1$ but its second hidden unit is switched off.
+That unit is *inactive* for example 2 only, not dead — a dead unit is off for every input (guide Section 2).
+Now the step you should never skip: a gradient check with central
 differences, first on this example and then on a random network with a softmax cross-entropy loss.
 """)
 
@@ -384,19 +488,72 @@ print(f"random 8-6-5-4 network, softmax-CE:  relative error {r:.1e} over {k} par
 """)
 
 nb.md(r"""
-Relative errors around $10^{-10}$: the three backward rules and their composition are correct. If one of
-them were wrong — `self.X @ G` instead of `self.X.T @ G`, say — the shape check would catch it; the subtler
-`G @ self.W` (wrong shape only when the layer is not square) or a forgotten `.sum(axis=0)` would show up
-here as a relative error of order 1. Thirty seconds of checking, and we can trust the gradients that
-will drive thousands of updates.
+Relative errors of $3 \times 10^{-12}$ and $4 \times 10^{-11}$: the three backward rules and their composition are
+correct. If one of them were wrong — `self.X @ G` instead of `self.X.T @ G`, say — the shape check would catch it;
+the subtler `G @ self.W` (which fails loudly only when the layer is not square) or a forgotten ReLU mask would show
+up here as a relative error many orders of magnitude larger. Thirty seconds of checking, and we can trust the
+gradients that will drive thousands of updates.
 
-**Try it yourself:** plant a bug — change `return G * self.mask` to `return G` in `ReLU.backward` — and re-run
-the check. Then move the bug to `db = G.mean(axis=0)`. How large is each error?
+What do a pass and a failure look like entry by entry? Plant the mask bug in a copy of `ReLU`, build a network that
+shares the 8-6-5-4 network's weights, and plot every analytic gradient against its central difference:
+""")
+
+nb.code(r"""
+class ReLUNoMask(ReLU):                    # planted bug: the backward pass forgets the mask
+    def backward(self, G): return G
+
+def numeric_grads(model, loss_fn, Xb, yb, h=1e-5):
+    # central difference of every parameter entry, in the order of model.params() (the loop of grad_check)
+    out = []
+    for p in model.params():
+        for idx in np.ndindex(p.shape):
+            old = p[idx]
+            p[idx] = old + h; lp = loss_fn(model.forward(Xb), yb)[0]
+            p[idx] = old - h; lm = loss_fn(model.forward(Xb), yb)[0]
+            p[idx] = old; out.append((lp - lm) / (2 * h))
+    return np.array(out)
+
+def analytic_grads(model, loss_fn, Xb, yb):
+    model.backward(loss_fn(model.forward(Xb), yb)[1])
+    return flat_grads(model).copy()
+
+buggy = MLP([small.layers[0], ReLUNoMask(), small.layers[2], ReLUNoMask(), small.layers[4]])   # same Dense layers as `small`
+g_num = numeric_grads(small, softmax_ce, Xb, yb)
+g_ok = analytic_grads(small, softmax_ce, Xb, yb)
+g_bug = analytic_grads(buggy, softmax_ce, Xb, yb)
+rel = lambda a, b: np.linalg.norm(a - b) / (np.linalg.norm(a) + np.linalg.norm(b))
+
+fig, axes = plt.subplots(1, 2, figsize=(10, 4.2), layout="constrained")
+lim = 1.1 * np.max(np.abs(np.r_[g_num, g_bug]))
+for ax, g_an, title in zip(axes, [g_ok, g_bug], ["correct ReLU.backward", "bug: ReLU.backward returns G (no mask)"]):
+    ax.plot([-lim, lim], [-lim, lim], color="gray", lw=1, ls=":", label="analytic = numerical")
+    ax.scatter(g_num, g_an, s=14, alpha=0.7, label=f"{g_num.size} parameters")
+    ax.set_xlim(-lim, lim); ax.set_ylim(-lim, lim); ax.set_aspect("equal")
+    ax.set_title(f"{title}\nrelative error {rel(g_an, g_num):.1e}")
+    ax.set_xlabel("central-difference gradient"); ax.set_ylabel("backward-pass gradient"); ax.legend(fontsize=8); ax.grid(alpha=0.3)
+plt.show()
+
+print(f"relative error: correct {rel(g_ok, g_num):.1e}, planted bug {rel(g_bug, g_num):.2f}")
+bounds = np.cumsum([0] + [p.size for p in small.params()])
+wrong = np.abs(g_bug - g_num) > 1e-6
+print("entries off by more than 1e-6, per parameter array:",
+      ", ".join(f"{name} {wrong[a:b].sum()}/{b - a}" for name, a, b in zip(["W1", "b1", "W2", "b2", "W3", "b3"], bounds[:-1], bounds[1:])),
+      f"  (total {wrong.sum()} of {wrong.size})")
+""")
+
+nb.md(r"""
+**Notice that** with the correct backward pass all 113 points lie on the diagonal, while forgetting the ReLU mask
+throws 80 of them off it (relative error 0.40). The 24 gradients of the output layer are still exactly right, because
+the backward pass reaches them before it meets any ReLU; every wrong entry belongs to the first two layers. A bug can
+leave many entries intact — the check looks at every one of them.
+
+**Try it yourself:** move the bug to the bias rule — `self.db = G.mean(axis=0)` in `Dense.backward` — and re-run the
+gradient checks. How large is the relative error now, and which entries are off?
 """)
 
 # ---------------------------------------------------------------- Section 5b: digits
 nb.md(r"""
-### Training on real data: handwritten digits
+### Training on real data: handwritten digits (guide Section 9)
 
 `load_digits` has 1,797 images of $8\times 8$ pixels (values 0–16), ten classes. We standardise each pixel using
 *training-set* statistics, split 80/20, build a 64 → 128 → 10 ReLU network (9,610 parameters, He-initialised)
@@ -441,7 +598,7 @@ perm = split_rng.permutation(len(X_all)); n_train = int(0.8 * len(X_all))
 X_tr, y_tr = X_all[perm[:n_train]], y_all[perm[:n_train]]
 X_te, y_te = X_all[perm[n_train:]], y_all[perm[n_train:]]
 mu, sd = X_tr.mean(axis=0), X_tr.std(axis=0)
-sd[sd == 0] = 1.0                                     # three corner pixels are constant zero
+sd[sd == 0] = 1.0     # three border pixels (top-left corner, middle of the left and right edges) are constant zero
 X_tr = (X_tr - mu) / sd; X_te = (X_te - mu) / sd
 print(f"train {X_tr.shape}, test {X_te.shape}, classes {np.bincount(y_tr)}")
 
@@ -468,35 +625,71 @@ def train(model, opt, X_tr, y_tr, X_te, y_te, epochs=30, batch_size=64, rng=rng,
         hist["train_loss"].append(softmax_ce(model.forward(X_tr), y_tr)[0])
         hist["test_loss"].append(softmax_ce(model.forward(X_te), y_te)[0])
         hist["train_acc"].append(accuracy(model, X_tr, y_tr)); hist["test_acc"].append(accuracy(model, X_te, y_te))
-        if verbose and (epoch % 5 == 0 or epoch == epochs - 1):
-            print(f"epoch {epoch:2d}  train loss {hist['train_loss'][-1]:.4f}  test loss {hist['test_loss'][-1]:.4f}  "
+        if verbose and (epoch == 0 or (epoch + 1) % 5 == 0):
+            print(f"after epoch {epoch + 1:2d}  train loss {hist['train_loss'][-1]:.4f}  test loss {hist['test_loss'][-1]:.4f}  "
                   f"train acc {hist['train_acc'][-1]:.4f}  test acc {hist['test_acc'][-1]:.4f}")
     return hist
 
 model_rng = np.random.default_rng(0)
 model = MLP([Dense(64, 128, rng=model_rng), ReLU(), Dense(128, 10, scale=0.01, rng=model_rng)])   # He for the ReLU layer; small output layer
-print("parameters:", sum(p.size for p in model.params()), "   initial loss:", round(softmax_ce(model.forward(X_tr), y_tr)[0], 3), " (ln 10 =", round(np.log(10), 3), ")")
+print(f"parameters: {sum(p.size for p in model.params())}   initial loss: {softmax_ce(model.forward(X_tr), y_tr)[0]:.3f}  (ln 10 = {np.log(10):.3f})")
 t0 = time.time()
 hist = train(model, Adam(model, lr=3e-3), X_tr, y_tr, X_te, y_te, epochs=30, rng=np.random.default_rng(1))
 print(f"training time {time.time() - t0:.1f}s   final test accuracy {hist['test_acc'][-1]:.4f}")
+best = int(np.argmin(hist["test_loss"]))
+print(f"lowest test loss {hist['test_loss'][best]:.4f}, after {best + 1} epochs")
 
+ep = np.arange(1, len(hist["train_loss"]) + 1)              # x = number of epochs completed
 fig, axes = plt.subplots(1, 2, figsize=(11, 4))
-axes[0].plot(hist["train_loss"], label="train"); axes[0].plot(hist["test_loss"], label="test")
-axes[0].set_yscale("log"); axes[0].set_xlabel("epoch"); axes[0].set_ylabel("cross-entropy"); axes[0].set_title("Loss"); axes[0].legend()
-axes[1].plot(hist["train_acc"], label="train"); axes[1].plot(hist["test_acc"], label="test")
-axes[1].set_xlabel("epoch"); axes[1].set_ylabel("accuracy"); axes[1].set_title("Accuracy"); axes[1].set_ylim(0.85, 1.005); axes[1].legend()
+axes[0].plot(ep, hist["train_loss"], label="train"); axes[0].plot(ep, hist["test_loss"], label="test")
+axes[0].set_yscale("log"); axes[0].set_xlabel("epochs completed"); axes[0].set_ylabel("cross-entropy"); axes[0].set_title("Loss"); axes[0].legend()
+axes[1].plot(ep, hist["train_acc"], label="train"); axes[1].plot(ep, hist["test_acc"], label="test")
+axes[1].set_xlabel("epochs completed"); axes[1].set_ylabel("accuracy"); axes[1].set_title("Accuracy"); axes[1].set_ylim(0.85, 1.005); axes[1].legend()
 plt.show()
 """)
 
 nb.md(r"""
-Around 97–98 percent test accuracy in a few seconds of NumPy — from a loss that started at $\ln 10 = 2.30$,
-as every uninformed 10-class model should (check this number every time; a very different value means the
-output layer is badly scaled, or there is a bug in the loss or the labels). Read the curves the way Section 9
-of the guide describes: the training loss keeps falling towards zero while the test loss bottoms out after
-about a dozen epochs and then creeps up slightly — the model is becoming over-confident on the few examples
-it gets wrong, without changing which ones. Early stopping at the test minimum would cost nothing in accuracy.
-And note the scale of the claim: 360 test examples give a standard error of about 0.8 percentage points on the
-accuracy, so differences of half a percent between runs are noise.
+About 98 percent test accuracy (98.3 here) in under a second of NumPy — from an initial loss of 2.33, close to
+the uninformed $\ln 10 = 2.30$ that every 10-class model with near-zero logits starts from (check this number
+every time; a very different value means the output layer is badly scaled, or there is a bug in the loss or the
+labels). Read the curves the way Section 9 of the guide describes: the training loss keeps falling (to 0.0018)
+while the test loss flattens out at about 0.066 from roughly epoch 15 on (lowest 0.0659, after 21 epochs) and stays
+there — the extra epochs buy nothing on the test set, and early stopping on a held-out validation split would halt
+somewhere in this flat stretch at no cost in accuracy (the test set itself must stay untouched until the final
+estimate — guide Section 9 and self-assessment question 10). And note the scale of the claim: 360 test examples give a standard error of about 0.7 percentage points
+on the accuracy ($\sqrt{(354/360)(6/360)/360} = 0.0067$), so differences of half a percent between runs are
+noise. A bootstrap (Module 10) makes that concrete: resample the 360 right-or-wrong indicators 2,000 times and look
+at how far the accuracy moves.
+""")
+
+nb.code(r"""
+correct = (model.forward(X_te).argmax(axis=1) == y_te).astype(float)     # 1 for every test digit the model gets right
+boot_rng = np.random.default_rng(10)
+boot = np.array([boot_rng.choice(correct, size=correct.size).mean() for _ in range(2000)])
+lo, hi = np.percentile(boot, [2.5, 97.5])
+se = np.sqrt(correct.mean() * (1 - correct.mean()) / correct.size)
+late = np.array(hist["test_acc"][12:]) * 100                              # test accuracy after epochs 13-30
+
+edges = (np.arange(330, 362) - 0.5) / 360 * 100                           # one bin per possible number of correct digits
+fig, ax = plt.subplots(figsize=(8, 3.8))
+ax.hist(boot * 100, bins=edges, color="tab:blue", alpha=0.6, label="2,000 bootstrap resamples of the 360 test digits")
+ax.axvspan(lo * 100, hi * 100, color="tab:blue", alpha=0.08, label=f"95% interval [{lo * 100:.1f}, {hi * 100:.1f}]")
+ax.plot(late, np.full(late.size, 6), "|", color="tab:red", ms=18, mew=2, label="test accuracy after epochs 13-30")
+ax.set_xlim(95.5, 100.2)
+ax.set_xlabel("test accuracy (%)"); ax.set_ylabel("number of resamples"); ax.legend(fontsize=8, loc="upper left")
+ax.set_title(f"{int(correct.sum())}/{correct.size} correct: standard error {se * 100:.2f} percentage points")
+plt.show()
+print(f"accuracy {correct.mean():.4f}, standard error {se:.4f}, bootstrap 95% interval [{lo:.4f}, {hi:.4f}]")
+print(f"test accuracy after epochs 13-30: {late.min():.2f}% to {late.max():.2f}%, i.e. {int(round(late.min() * 3.6))} to {int(round(late.max() * 3.6))} of 360 digits")
+""")
+
+nb.md(r"""
+**Notice that** the middle 95 percent of the bootstrap distribution of the accuracy spans about 2.5 percentage points
+([96.9, 99.4], standard error 0.67 points), while over the last 18 epochs the accuracy only moves between 98.06 and
+98.61 percent — 353 to 355 of the 360 digits. A difference of one or two digits between runs, seeds or architectures
+is far inside that spread, so it is not evidence that one of them is better. The mini-project in the exercises reports
+every accuracy with an interval like this one. (With only six errors the percentile bootstrap sits about half a point
+too high at its lower end: the exact Clopper–Pearson interval is [96.4, 99.4] — guide, Case study 1.)
 """)
 
 nb.code(r"""
@@ -521,9 +714,52 @@ fig.suptitle(f"{len(wrong)} of {len(y_te)} test digits misclassified (true -> pr
 """)
 
 nb.md(r"""
-Most of the errors are genuinely ambiguous $8\times8$ blobs — eights read as ones or nines, threes as fives.
-A convolutional network would recover perhaps a percentage point here; the remaining errors are in the
-data, not the model.
+Most of the six errors are genuinely ambiguous $8\times8$ blobs — three eights read as a one or a two, a five read
+as a nine, and a one and a six read as eights. A convolutional network might gain a fraction of a percentage point
+here (a few of these six digits); the remaining errors are in the data, not the model.
+
+What has the network learned? Its hidden layer is a learned change of coordinates, exactly as for XOR. Project the
+128 hidden activations of the 360 test digits onto their two leading principal components (Module 03), once with the
+weights the training started from and once with the trained weights, and measure how well the classes separate in
+all 128 dimensions with the ratio of between-class to within-class sum of squares:
+""")
+
+nb.code(r"""
+W1_init = Dense(64, 128, rng=np.random.default_rng(0)).W     # the hidden layer of `model` before training (same seed, same draw)
+H_init = np.maximum(X_te @ W1_init, 0.0)                        # (the biases start at zero)
+H_trained = np.maximum(X_te @ model.layers[0].W + model.layers[0].b, 0.0)
+
+def pca2(H):
+    Hc = H - H.mean(axis=0)
+    return Hc @ np.linalg.svd(Hc, full_matrices=False)[2][:2].T     # scores on the two leading principal components
+
+def sep_ratio(H):
+    # between-class / within-class sum of squares over all columns: larger = classes further apart relative to their spread
+    mu = H.mean(axis=0); between = within = 0.0
+    for d in range(10):
+        Hd = H[y_te == d]
+        between += len(Hd) * np.sum((Hd.mean(axis=0) - mu) ** 2)
+        within += np.sum((Hd - Hd.mean(axis=0)) ** 2)
+    return between / within
+
+fig, axes = plt.subplots(1, 2, figsize=(11, 4.4), layout="constrained")
+for ax, H, title in zip(axes, [H_init, H_trained], ["hidden layer at initialisation", "hidden layer after 30 epochs"]):
+    P2 = pca2(H)
+    sc = ax.scatter(P2[:, 0], P2[:, 1], c=y_te, cmap="tab10", s=10, vmin=-0.5, vmax=9.5)
+    ax.set_title(f"{title}: between/within {sep_ratio(H):.2f}"); ax.set_xlabel("PC 1"); ax.set_ylabel("PC 2")
+fig.colorbar(sc, ax=axes, ticks=range(10), label="digit")
+plt.show()
+print(f"between/within-class ratio: standardised pixels {sep_ratio(X_te):.3f}, hidden layer at initialisation {sep_ratio(H_init):.3f}, "
+      f"after training {sep_ratio(H_trained):.3f}")
+""")
+
+nb.md(r"""
+**Notice that** before training the hidden layer is a random feature map in which the digits overlap (between/within
+ratio 0.34, even less than the 0.48 of the standardised pixels that feed it), while after 30 epochs the classes have pulled apart (1.36, four
+times higher): even in these two directions the 4s form a cluster of their own, the 0s and 6s share another and the 1s
+and 7s a third, and the digits still mixed here are separated by the other directions of the 128-dimensional space,
+where the linear output layer gets 98 percent of the test digits right. Training has learned the same kind of change of coordinates that made XOR linearly separable, here
+for ten classes in 128 dimensions, and the linear output layer only has to cut between the clusters.
 
 **Try it yourself:** replace `Adam(model, lr=3e-3)` by `SGD(model, lr=0.02, momentum=0.9)` and compare the
 curves; then try a 64–128–64–10 network, and `weight_decay=1e-2` in Adam. Which changes move the *test* loss?
@@ -560,23 +796,24 @@ schemes = {"scale 0.01": 0.01, "scale 1.0": 1.0, "Xavier  sqrt(1/n)": np.sqrt(1 
 fig, axes = plt.subplots(1, 2, figsize=(11, 4))
 for ax, act, name in zip(axes, [np.tanh, relu_f], ["tanh", "ReLU"]):
     for label, s in schemes.items():
-        ax.semilogy(activation_stats(s, act=act), "o-", ms=4, label=label)
+        ax.semilogy(activation_stats(s, act=act), "o-", ms=4, label=rf"{label}  ($n\sigma_w^2$ = {width * s ** 2:g})")
     ax.set_title(f"activation std across depth, {name} units, width {width}"); ax.set_xlabel("layer"); ax.set_ylabel("std of activations")
-    ax.set_ylim(1e-9, 1e13); ax.grid(alpha=0.3); ax.legend(fontsize=8)
+    ax.set_ylim(1e-11, 1e12); ax.grid(alpha=0.3); ax.legend(fontsize=8)
 plt.show()
 for label, s in schemes.items():
     print(f"{label:20s} n*sigma_w^2 = {width * s**2:8.4f}   tanh std after 10 layers {activation_stats(s)[-1]:.2e}   ReLU std after 10 layers {activation_stats(s, act=relu_f)[-1]:.2e}")
 """)
 
 nb.md(r"""
-Scale 0.01 multiplies the variance by $256 \times 10^{-4} = 0.0256$ per layer — after ten layers the activations are
-$10^{-8}$, and so are the gradients that flow back through the same matrices. Scale 1.0 multiplies the variance
-by 256 per layer (128 after the ReLU halves it), so the ReLU activations grow by a factor of about 11 per layer
-to $10^{10}$ after ten; the gradients grow the same way, and the first update is a huge step in a random
-direction. The tanh chain does not blow up — its units saturate at $\pm 1$ instead, which kills the gradient a
-different way. Xavier keeps tanh activations at a constant scale but lets ReLU activations shrink by $\sqrt{1/2}$
-per layer; He's extra factor of 2 compensates for the half of the signal the ReLU discards. The right scale is
-not a tuning knob — it is $n_{\text{in}} \sigma_w^2 = 1$ or $2$, which you compute.
+Scale 0.01 multiplies the variance by $256 \times 10^{-4} = 0.0256$ per layer — after ten layers the tanh activations
+are $10^{-8}$ (the ReLU ones $3 \times 10^{-10}$, because the ReLU halves the variance again), and so are the gradients
+that flow back through the same matrices. Scale 1.0 multiplies the variance by 256 per layer (128 after the ReLU
+halves it), so the ReLU activations grow by a factor of about 11 per layer to $3 \times 10^{10}$ after ten; the gradients
+grow the same way, and the first update is a huge step in a random direction. The tanh chain does not blow up — its
+units saturate at $\pm 1$ instead, which kills the gradient a different way. Xavier lets tanh activations decay only
+slowly (to 0.23 after ten layers, because $\tanh(z)^2 < z^2$) instead of geometrically, but lets ReLU activations
+shrink by $\sqrt{1/2}$ per layer (to 0.028 after ten); He's extra factor of 2 compensates for the half of the signal
+the ReLU discards. The right scale is not a tuning knob — it is $n_{\text{in}} \sigma_w^2 = 1$ or $2$, which you compute.
 
 **Try it yourself:** set `depth=50`. Which schemes survive? Then try `act=lambda z: np.where(z > 0, z, 0.1 * z)`
 (leaky ReLU) with the He scale and with $\sqrt{2/(1 + 0.1^2)/n}$.
@@ -587,8 +824,14 @@ nb.md(r"""
 ## 7. Vanishing and exploding gradients, and the residual fix
 
 The gradient reaching layer $l$ is the output gradient times a product of $L - l$ Jacobians, each
-$\operatorname{diag}(\phi'(Z))\,W^\top$ in row form. Sigmoid's $\phi' \le 1/4$ makes the product shrink by at least 4 per layer
-whatever the weights; ReLU's mask is 0 or 1 and lets the active paths through undiminished. A residual block
+$\operatorname{diag}(\phi'(Z))\,W^\top$ in row form. Sigmoid's $\phi' \le 1/4$ caps each factor at $\lVert W\rVert_2/4$, so with weights of
+spectral norm at most 1 the product shrinks by at least 4 per layer. The LeCun weights used below have $\lVert W\rVert_2 \approx 2$,
+but a random gradient passes through $W^\top$ with a typical gain of about 1 (guide Section 7, *Spectral norm versus
+typical gain*), so the sigmoid chain still shrinks by about 4 per layer. Larger weights raise the per-layer factor, since
+$W^\top$ stretches more than saturation shrinks $\phi'$: in this chain about 12 times the LeCun scale keeps the gradient
+at the input of the order of the gradient at the output (0.37 times it, against $2 \times 10^{-13}$ at the LeCun scale),
+but only in a narrow window, beyond which it explodes. ReLU's mask is 0 or 1 and lets the active
+paths through undiminished. A residual block
 $A_{l} = A_{l-1} + F(A_{l-1})$ has Jacobian $I + J_l$, so the product $\prod_l (I + J_l) = I + \sum_l J_l + \cdots$
 always contains an identity path. Let us measure $\lVert \partial\mathcal{L}/\partial A_l \rVert$ at every depth of a 20-layer chain.
 """)
@@ -620,11 +863,15 @@ curves = {
     "tanh, LeCun init":                  gradient_norms_by_layer(W_lecun, np.tanh, dtanh, x0),
     "tanh, 0.3 x LeCun init":            gradient_norms_by_layer(W_small, np.tanh, dtanh, x0),
     "ReLU, He init":                     gradient_norms_by_layer(W_he, relu_f, drelu, x0),
+    "ReLU, 2 x He variance":             gradient_norms_by_layer([W * np.sqrt(2) for W in W_he], relu_f, drelu, x0),
     "tanh, 0.3 x LeCun init + residual": gradient_norms_by_layer(W_small, np.tanh, dtanh, x0, residual=True),
 }
+plt.figure(figsize=(8, 4.8))
 for label, c in curves.items():
     plt.semilogy(range(depth + 1), c, "o-", ms=3, label=label)
-plt.semilogy(range(depth + 1), curves["sigmoid, LeCun init"][-1] * 0.25 ** np.arange(depth, -1, -1), "k:", label=r"$4^{-(L-l)}$ bound")
+plt.semilogy(range(depth + 1), curves["sigmoid, LeCun init"][-1] * 0.25 ** np.arange(depth, -1, -1), "k:",
+             label=r"slope $4^{-(L-l)}$ (the bound when $\|W\|_2 \leq 1$)")
+plt.xticks(range(0, depth + 1, 2))
 plt.xlabel("layer l  (0 = input, 20 = output)"); plt.ylabel(r"$\|\partial L / \partial A_l\|$"); plt.title("Gradient norm by depth in a 20-layer chain")
 plt.legend(fontsize=8); plt.grid(alpha=0.3); plt.show()
 for label, c in curves.items():
@@ -632,16 +879,21 @@ for label, c in curves.items():
 """)
 
 nb.md(r"""
-The sigmoid chain loses about thirteen orders of magnitude in twenty layers, tracking the $4^{-(L-l)}$ bound;
-its first layers would never learn. The tanh chain with weights a bit too small loses more than ten orders —
-vanishing is not only a sigmoid problem, it is a *scale* problem. ReLU with He initialisation and tanh with the right
-scale both keep the gradient within a factor of a few across the whole depth. And the residual connection
-rescues even the badly scaled tanh chain: the identity path guarantees the gradient at the input is at
-least of the order of the gradient at the output, whatever the branches do. That one line, `A + act(Z)`,
-is why 100-layer networks train today.
+The sigmoid chain loses about thirteen orders of magnitude in twenty layers, falling roughly parallel to the
+$4^{-(L-l)}$ line (an average factor of 0.23 per layer); its first layers would never learn. The tanh chain with
+weights about three times too small (0.3 × LeCun) loses more than ten orders — vanishing is not only a sigmoid
+problem, it is a *scale* problem. ReLU with He initialisation and tanh with the right scale both keep the gradient
+within a factor of a few across the whole depth. And the residual connection rescues even the badly scaled tanh
+chain: the identity path keeps the gradient at the input of the order of the gradient at the output (here 1.6
+times it). That one line, `A + act(Z)`, is why 100-layer networks train today.
 
-Exploding gradients are the mirror image (replace the He weights by `np.sqrt(2.2 / width)`, ten percent too
-large, and the ReLU curve climbs instead); gradient clipping, `g *= min(1, c / ||g||)`, is the usual seat belt.
+Exploding gradients are the mirror image: with twice the He variance (the He matrices times $\sqrt 2$) the ReLU
+gradient grows by a factor of about 2,000 from output to input. Gradient clipping, `g *= min(1, c / ||g||)`, is the
+usual seat belt.
+
+**Try it yourself:** give the ReLU chain only ten percent too much variance, `[W * np.sqrt(1.1) for W in W_he]`. How
+large is the input/output ratio now, and how would it grow with the depth? Then scale the sigmoid chain's weights up,
+`[k * W for W in W_lecun]` for `k` = 4, 8, 12 and 16: where does its ratio come closest to 1, and what happens beyond?
 """)
 
 # ---------------------------------------------------------------- Section 8
@@ -683,6 +935,8 @@ class BatchNorm:
     def backward(self, G):
         n = G.shape[0]
         self.dgamma = (G * self.Zhat).sum(axis=0); self.dbeta = G.sum(axis=0)
+        if not self.training:                       # inference mode: a fixed affine map, so the gradient is elementwise
+            return self.gamma * self.inv_std * G
         return self.gamma * self.inv_std / n * (n * G - G.sum(axis=0) - self.Zhat * (G * self.Zhat).sum(axis=0))
     def params(self): return [self.gamma, self.beta]
     def grads(self):  return [self.dgamma, self.dbeta]
@@ -692,6 +946,11 @@ bn = BatchNorm(1); bn.gamma[:] = 2.0; bn.beta[:] = 1.0
 Zb = np.array([[1.], [2.], [3.], [6.]])
 print("y =", bn.forward(Zb).ravel(), "  running mean", bn.running_mean, " running var (unbiased, after one update)", bn.running_var)
 print("scale invariance: same inputs x100 ->", bn.forward(100 * Zb).ravel())
+bn.running_mean[:] = 3.0; bn.running_var[:] = 3.5 * 4 / 3; bn.training = False    # statistics settled at this batch's values
+y_eval = bn.forward(Zb)
+print("eval mode (running mean 3, running var 4.667): z_hat =", bn.Zhat.ravel(), "  y =", y_eval.ravel())
+bn.training = True
+print("training mode, each example scored alone:        y =", np.array([bn.forward(Zb[i:i + 1]).item() for i in range(4)]))
 
 # (b) gradient check of the backward pass inside a small network
 bn_rng = np.random.default_rng(3)
@@ -711,18 +970,28 @@ def deep_stats(use_bn, scale=1.0, depth=10, width=256, n=512, seed=0):
     return np.array(stds)
 for scale in (0.01, 1.0):
     plt.semilogy(deep_stats(False, scale), "o--", ms=3, label=f"scale {scale}, no BN")
-    plt.semilogy(deep_stats(True, scale), "s-", ms=3, label=f"scale {scale}, with BN")
+    bn_style = dict(marker="o", ls=":", ms=8, mfc="none") if scale == 0.01 else dict(marker="s", ls="-", ms=3)   # the two BN curves coincide
+    plt.semilogy(deep_stats(True, scale), label=f"scale {scale}, with BN", **bn_style)
+plt.text(6.2, 4, "both BN curves: std 0.58 = std of ReLU(N(0, 1))", ha="center", fontsize=8)
 plt.xlabel("layer"); plt.ylabel("std of ReLU activations"); plt.title("Batch norm makes the activation scale independent of the weight scale")
 plt.legend(); plt.grid(alpha=0.3); plt.show()
 """)
 
 nb.md(r"""
 Three facts in one cell. The worked example reproduces the guide ($y = (-1.138, -0.069, 1, 4.207)$) and shows
-the scale invariance — multiply the inputs by 100 and the output is identical. The backward pass, which
+the scale invariance — multiply the inputs by 100 and the output is identical. The running statistics it prints are
+not the batch's $3$ and $4.667$ but $0.9 \cdot 0 + 0.1 \cdot 3 = 0.3$ and $0.9 \cdot 1 + 0.1 \cdot 4.667 = 1.367$: they start at
+$0$ and $1$ and move only a tenth of the way towards each new batch (momentum $0.1$), so even if every batch were this
+one it would take 44 updates to bring both within 1 percent of $3$ and $4.667$, the settled values the guide's eval-mode
+example assumes. Set to those values, inference mode (`bn.training = False`) normalises $z = 1$ and $z = 6$ to $-0.926$
+and $1.389$ instead of $-1.069$ and $1.604$ (the guide's Figure 6(b)), while training mode with each example scored
+alone gives every one of them $\hat z = 0$ and $y = \beta = 1$. The backward pass, which
 removes from the gradient the components that would change the batch mean and variance, passes the
-gradient check to $10^{-10}$. And with batch norm the activation statistics across ten layers are the same
-whether the weights are a hundred times too small or not: the layer after a batch norm never has to care
-what happened upstream, which is what lets you raise the learning rate by an order of magnitude.
+gradient check (relative error $5 \times 10^{-11}$). And with batch norm the activation statistics across ten layers are the same
+whether the weights are drawn with scale 0.01 or 1.0 — a factor of 100 apart, about 9 times below and 11 times above
+He's 0.088: the
+layer after a batch norm never has to care what happened upstream, which is what lets you raise the learning rate
+by an order of magnitude.
 
 Switch `bn.training = False` before serving predictions. With `training = True` and a batch of one, $\hat Z = 0$
 for every unit and the network outputs a constant — one of the most common deployment bugs in practice.
@@ -772,24 +1041,40 @@ def small_data_run(p_drop, weight_decay=0.0, n_small=100, steps=400, seed=0):
     return np.array(tr), np.array(te), accuracy(model, X_te, y_te)
 
 runs = {"no dropout": (0.0, 0.0), "dropout p = 0.5": (0.5, 0.0), "dropout p = 0.5 + weight decay 0.1": (0.5, 0.1)}
-fig, axes = plt.subplots(1, 2, figsize=(11, 4))
-for label, (p_drop, wd) in runs.items():
+fig, axes = plt.subplots(1, 2, figsize=(11, 4.2), layout="constrained")
+starts = []
+dot_style = [dict(ms=12, mfc="none", mew=2), dict(ms=6), dict(ms=7)]     # the first two minima almost coincide: ring around a dot
+for (label, (p_drop, wd)), dot in zip(runs.items(), dot_style):
     tr, te, acc = small_data_run(p_drop, wd)
-    axes[0].plot(tr, label=label); axes[1].plot(te, label=f"{label} (acc {acc:.3f})")
-    print(f"{label:36s} final train loss {tr[-1]:.4f}   final test loss {te[-1]:.4f}   min test loss {te.min():.4f} at step {te.argmin()}   test acc {acc:.3f}")
-axes[0].set_title("training loss (100 training digits)"); axes[1].set_title("test loss (360 digits)")
+    starts.append(te[0])
+    axes[0].plot(tr, label=label)
+    line, = axes[1].plot(te, label=f"{label} (acc {acc:.3f})")
+    axes[1].plot(te.argmin(), te.min(), "o", color=line.get_color(), **dot)          # each run's lowest test loss
+    i0 = int(te[:30].argmin()); i1 = i0 + int(te[i0:].argmax())                       # early minimum, and the highest point after it
+    print(f"{label}: training loss below 1e-3 from step {int(np.argmax(tr < 1e-3))}, final {tr[-1]:.1e};  test accuracy {acc:.3f}")
+    print(f"    test loss: early minimum {te[i0]:.3f} at step {i0}, then up to {te[i1]:.3f} at step {i1};  "
+          f"lowest {te.min():.3f} at step {te.argmin()};  final {te[-1]:.3f}")
+axes[0].set_title("training loss (100 training digits)"); axes[0].set_yscale("log")
+axes[1].set_title("test loss (360 digits); dot = lowest point"); axes[1].set_ylim(0.3, 1.0)
+axes[1].annotate(f"step 0: {min(starts):.2f} to {max(starts):.2f}\n(off the scale)", (3, 0.995), xytext=(40, 0.76),
+                 arrowprops=dict(arrowstyle="->"), fontsize=8)
 for ax in axes:
-    ax.set_xlabel("full-batch Adam step"); ax.set_ylabel("cross-entropy"); ax.set_yscale("log"); ax.grid(alpha=0.3); ax.legend(fontsize=8)
+    ax.set_xlabel("full-batch Adam step"); ax.set_ylabel("cross-entropy"); ax.grid(alpha=0.3); ax.legend(fontsize=8, loc="upper right")
 plt.show()
 """)
 
 nb.md(r"""
-Without dropout the network memorises the 100 digits within a few steps (training loss $\to 0$) and the test
-loss reaches its minimum almost immediately and then climbs for the rest of the run — classic overfitting. With
-dropout the training loss falls more slowly, the test loss keeps improving for most of the run and ends well
-below the unregularised curve, and weight decay lowers it further still and removes the upturn entirely. The
-accuracy gain is a few percentage points; with 100 examples that is what regularisation can buy. The *shape*
-of the curves is the lesson: regularisation trades training fit for a test curve that does not turn around.
+Without dropout the network fits the 100 digits within about twenty steps (training loss below $10^{-3}$ from step
+20). Its test loss bottoms out almost at once (0.470 at step 7), climbs to 0.646 by step 50 and stays there (0.632 at
+the end) — classic overfitting, the model growing ever more confident on the digits it gets wrong. Dropout makes every
+training step noisy, yet the network it trains fits the 100 digits just as well once dropout is switched off (its
+training loss even ends lower, $4 \times 10^{-6}$); its test loss also turns upward after step 8 (up to 0.613 at step
+89) but ends lower, at 0.577. Adding weight decay 0.1 holds the training loss near $10^{-4}$, and after a smaller early
+bump (0.470 at step 8 to 0.556 at step 43) its test loss falls for most of the rest of the run and levels off near
+0.39 (lowest 0.383 at step 314, 0.387 at the end) — well below the early minimum. Test accuracy hardly moves (88.3, 88.9
+and 88.6 percent, all within one standard error of about 1.7 points on 360 digits). The *shape* of the curves is the
+lesson: what regularisation buys here is a test loss that comes back down below its early minimum instead of turning
+around for good, not accuracy.
 
 **Try it yourself:** set `n_small=1000`. Does dropout still help, or does the gap close once there is enough data?
 """)
@@ -824,7 +1109,7 @@ print(f"parameters: kernel {w_k.size} vs. unconstrained dense layer {T.size}")
 
 # backward pass from the Toeplitz form, for an upstream gradient G on y
 G_y = rng.normal(size=len(y_T))
-dx = T.T @ G_y                                                                 # = full convolution of G with the flipped kernel
+dx = T.T @ G_y              # full cross-correlation of G with the flipped kernel = np.convolve(G, w, "full")
 dx_conv = np.convolve(G_y, w_k, mode="full")
 dw = np.array([G_y @ x_sig[j:j + len(y_T)] for j in range(len(w_k))])          # shared weight: sum over all positions
 print("dL/dx via T^T G  =", dx)
@@ -838,13 +1123,52 @@ print("non-zero pattern of (T1 @ T2 @ T3)[0] after three 3-wide convolutions:", 
 
 nb.md(r"""
 Same numbers from the matrix and from `np.convolve`, and the backward pass falls straight out of Section 5:
-$\partial\mathcal{L}/\partial x = T^\top G$ is a convolution with the *flipped* kernel, and the gradient of each shared weight
-is the sum of the gradients of all its copies (broadcast ⇒ sum, exactly as for the bias). Three layers of
-width-3 kernels give every output a receptive field of 7 inputs; that additive growth is how a pixel at the
-top of a ResNet "sees" the whole image. A recurrent network is the same story with the same matrix applied
-at every time step (so its gradients behave like $\sigma_{\max}(W)^{T}$), an embedding layer is a `Dense` layer fed
-one-hot rows, and attention is a `Dense` layer whose position-mixing matrix is computed from the data —
-Module 17.
+$\partial\mathcal{L}/\partial x = T^\top G$ is a full cross-correlation of $G$ with the *flipped* kernel — which is the same as
+`np.convolve(G, w, "full")`, a true convolution with the unflipped kernel — and the gradient of each shared weight is
+the sum of the gradients of all its copies (broadcast ⇒ sum, exactly as for the bias). Three layers of width-3
+kernels give every output a receptive field of 7 inputs. At stride 1 that growth is only additive — ten such layers see
+21 inputs — and it is the stride-2 layers and pooling steps, which multiply the growth contributed by every later layer,
+that let a pixel at the top of a ResNet "see" the whole image (at stride 2, three width-3 layers already see 15 inputs
+and ten see 2,047; guide Section 11). Both structures are easiest to see as pictures: $T$ itself, and the number of paths from each
+input to output 0 through a stack of one, two and three all-ones kernels.
+""")
+
+nb.code(r"""
+fig, axes = plt.subplots(1, 2, figsize=(11, 3.6), layout="constrained")
+ax = axes[0]
+ax.imshow(T, cmap="RdBu", vmin=-1.2, vmax=1.2)
+for i, j in zip(*np.nonzero(T)):
+    ax.text(j, i, f"{T[i, j]:g}", ha="center", va="center", fontsize=10, color="white" if abs(T[i, j]) >= 1 else "black")
+ax.set_xticks(range(T.shape[1])); ax.set_yticks(range(T.shape[0]))
+w_txt = ", ".join(f"{v:g}" for v in w_k)
+ax.set_title(f"T for w = ({w_txt}): {np.count_nonzero(T)} of {T.size} entries non-zero")
+ax.set_xlabel("input position j"); ax.set_ylabel("output position i")
+
+ax = axes[1]
+paths = np.array([T3[0], (T2 @ T3)[0], (T1 @ T2 @ T3)[0]])      # all-ones kernels: entry j counts the paths from input j to output 0
+ax.imshow(paths, cmap="Blues", vmin=0, vmax=9, aspect="auto")
+for i in range(paths.shape[0]):
+    for j in range(paths.shape[1]):
+        if paths[i, j] > 0:
+            ax.text(j, i, f"{paths[i, j]:g}", ha="center", va="center", fontsize=10, color="white" if paths[i, j] > 4 else "black")
+ax.set_yticks(range(3), ["1 layer", "2 layers", "3 layers"]); ax.set_xticks(range(paths.shape[1]))
+ax.set_title("Output 0 sees 3, 5, 7 inputs (cells = paths)")
+ax.set_xlabel("input position j"); ax.set_ylabel("depth of the stack")
+plt.show()
+print("paths from each input to output 0:\n", paths.astype(int))
+""")
+
+nb.md(r"""
+**Notice that** $T$ has only 15 non-zeros out of 35 and only 3 distinct values; the sparsity and the sharing are the
+whole difference between a convolution and a `Dense` layer. Stacking width-3 kernels widens the set of inputs that reach
+output 0 from 3 to 5 to 7, but the paths pile up in the middle (1, 3, 6, 7, 6, 3, 1), so the *effective* receptive field
+is narrower than the nominal one.
+
+The other architectures follow the same pattern. A recurrent network is the same story with the same matrix $W$
+applied at every time step: with tanh units its gradient over $T$ steps is bounded by $\sigma_{\max}(W)^{T}$, while the
+power $W^{k}$ itself grows or shrinks like $\rho(W)^{k}$, with $\rho(W) = \max_i |\lambda_i|$ the spectral radius, which can
+be far smaller (guide Section 11 and self-assessment question 12). An embedding layer is a `Dense` layer fed one-hot
+rows, and attention is a `Dense` layer whose position-mixing matrix is computed from the data — Module 17.
 """)
 
 # ---------------------------------------------------------------- Summary
@@ -852,24 +1176,34 @@ nb.md(r"""
 ## Summary
 
 * A hidden layer turns "which side of which lines" into new coordinates in which a linear output layer
-  works; XOR needs it, and so does everything interesting. No nonlinearity ⇒ the whole stack is one affine map.
+  works; XOR needs it, and so does everything interesting (in the trained digit network the hidden layer's
+  between/within-class ratio is four times that of its random initial version). No nonlinearity ⇒ the whole stack
+  is one affine map.
+* Sums of ReLU ramps approximate any continuous function on an interval: $m$ hidden units fit $x^2$ on $[0, 1]$ to
+  within $1/(4m^2)$. Universal approximation says nothing about whether training finds those weights.
 * Activations are chosen by their derivatives: sigmoid $\le 1/4$, tanh $\le 1$, ReLU/SiLU/GELU $\approx 1$ on the active side.
 * Batch-first shapes: $Z = XW + b$ with $X: n \times n_{\text{in}}$, $W: n_{\text{in}} \times n_{\text{out}}$; forward cost
   $\approx 2 \cdot \text{weights} \cdot \text{batch}$ FLOPs.
 * Softmax cross-entropy with log-sum-exp is stable, starts at $\ln k$, and has gradient $(P - Y)/n$; sigmoid plus
   squared error vanishes exactly where the model is most wrong.
 * Backward pass: $\partial W = A^\top G$, $\partial b = \sum_{\text{rows}} G$, $\partial A = G W^\top$, mask through the activation —
-  three rules, verified to $10^{-10}$ by central differences, trained to 97 percent on the digits.
+  three rules, verified by central differences to a relative error of a few times $10^{-11}$ (a forgotten ReLU mask
+  shows up as 0.4), trained to about 98 percent on the digits — with a bootstrap interval about 2.5 points wide on
+  360 test digits.
 * Initialisation is a calculation: $\operatorname{Var}(z) = n_{\text{in}} \sigma_w^2 \sigma_x^2$, so $\sigma_w^2 = 1/n_{\text{in}}$ (tanh) or
-  $2/n_{\text{in}}$ (ReLU); scale 0.01 or 1.0 at width 256 loses or gains eight orders of magnitude in ten layers.
+  $2/n_{\text{in}}$ (ReLU); scale 0.01 at width 256 loses eight (tanh) to ten (ReLU) orders of magnitude in ten layers,
+  and scale 1.0 gains ten with ReLU (tanh saturates at $\pm 1$ instead).
 * Gradients through depth are products of Jacobians: sigmoid chains vanish like $4^{-L}$, badly scaled tanh
-  chains too; ReLU + He, batch norm and residual connections ($I + J$) keep the product near 1.
+  chains too, and twice the He variance makes a ReLU chain explode; ReLU + He, batch norm and residual connections
+  ($I + J$) keep the product near 1.
 * Batch norm standardises per unit over the batch, has a non-trivial backward pass, is scale-invariant, and
   must use running statistics at inference.
-* Inverted dropout is multiplicative noise with $E[\tilde A] = A$; on 100 training digits it stops the test loss
-  from turning upward.
-* Convolution is a Toeplitz `Dense` layer; its backward pass is the transposed (flipped-kernel) convolution
-  and a sum over the shared weights' positions.
+* Inverted dropout is multiplicative noise with $E[\tilde A] = A$; on 100 training digits, dropout plus weight decay
+  turns a test loss that climbs and stays high (0.47 → 0.63 without regularisation) into one that falls back down and
+  levels off near 0.39, while the accuracy barely moves.
+* Convolution is a Toeplitz `Dense` layer — sparse, with shared diagonals; its backward pass is $T^\top G$ (a full
+  convolution with the kernel, i.e. a cross-correlation with the flipped kernel) and a sum over the shared weights'
+  positions.
 
 **Next:** open `exercises.ipynb` and build the pieces yourself — activations, the stable loss, `Dense.backward`
 with a gradient check, He initialisation, batch norm, dropout, convolution-as-a-matrix, and finally your own
@@ -1311,33 +1645,57 @@ def bootstrap_ci(correct, n_boot=2000, seed=0):
     accs = np.array([r.choice(correct, size=len(correct), replace=True).mean() for _ in range(n_boot)])
     return correct.mean(), np.percentile(accs, 2.5), np.percentile(accs, 97.5)
 
-# gradient check before training (small batch, float64)
-probe = build(0.0, 0); rel = grad_check(probe, softmax_ce, X_tr[:5], y_tr[:5])
+# the initial loss, and a gradient check before training (small batch, float64)
+probe = build(0.0, 0)
+print(f"initial loss {softmax_ce(probe.forward(X_tr), y_tr)[0]:.3f}  (ln 10 = {np.log(10):.3f})")
+rel = grad_check(probe, softmax_ce, X_tr[:5], y_tr[:5])
 print(f"gradient check of the untrained model: relative error {rel:.1e}")
 
 configs = {"plain": (0.0, 0.0), "dropout 0.3": (0.3, 0.0), "weight decay 1e-2": (0.0, 1e-2), "dropout 0.3 + wd 1e-2": (0.3, 1e-2)}
+line_style = {"plain": "-", "dropout 0.3": "-", "weight decay 1e-2": "--", "dropout 0.3 + wd 1e-2": "--"}   # dashed: with weight decay
 results = {}
-fig, axes = plt.subplots(1, 2, figsize=(11, 4))
+fig, axes = plt.subplots(1, 2, figsize=(11, 4), layout="constrained")
 for name, (p_drop, wd) in configs.items():
     model = build(p_drop, seed=0)
     tr, te = fit(model, wd)
     correct = (model.forward(X_te).argmax(axis=1) == y_te).astype(float)
     acc, lo, hi = bootstrap_ci(correct)
     results[name] = (acc, lo, hi, model)
-    axes[0].plot(tr, label=name); axes[1].plot(te, label=name)
-    print(f"{name:24s} test accuracy {acc:.4f}   95% bootstrap CI [{lo:.4f}, {hi:.4f}]   final test loss {te[-1]:.4f}   final train loss {tr[-1]:.4f}")
+    axes[0].plot(np.arange(1, len(tr) + 1), tr, line_style[name], label=name)
+    axes[1].plot(np.arange(1, len(te) + 1), te, line_style[name], label=name)
+    print(f"{name:24s} test accuracy {acc:.4f} ({int(correct.sum())}/{len(correct)})   95% bootstrap CI [{lo:.4f}, {hi:.4f}]   "
+          f"final test loss {te[-1]:.4f}   final train loss {tr[-1]:.4f}")
 axes[0].set_title("training loss"); axes[1].set_title("test loss")
 for ax in axes:
-    ax.set_xlabel("epoch"); ax.set_ylabel("cross-entropy"); ax.set_yscale("log"); ax.legend(fontsize=8); ax.grid(alpha=0.3)
+    ax.set_xlabel("epochs completed"); ax.set_ylabel("cross-entropy"); ax.set_yscale("log"); ax.legend(fontsize=8); ax.grid(alpha=0.3)
 plt.show()
 
-# first-layer weights as 8 x 8 images
-W1 = results["plain"][3].layers[0].W           # (64, 128): column j is hidden unit j's template over the 64 pixels
-fig, axes = plt.subplots(2, 8, figsize=(10, 2.8))
-for j, ax in enumerate(axes.ravel()):
-    ax.imshow(W1[:, j].reshape(8, 8), cmap="RdBu", vmin=-np.abs(W1[:, :16]).max(), vmax=np.abs(W1[:, :16]).max()); ax.axis("off")
-fig.suptitle("First-layer weights of the plain model: 16 of 128 hidden units as 8 x 8 pixel templates"); plt.show()
-print("The confidence intervals of the four configurations overlap: on 360 test images the differences are not resolvable.")
+# first-layer weights as 8 x 8 images: the trained columns, and what training changed in them
+W1 = results["plain"][3].layers[0].W               # (64, 128): column j holds hidden unit j's weights on the 64 pixels
+W1_init = build(0.0, seed=0).layers[0].W           # the same model before training (same seed, same draw)
+dW1 = W1 - W1_init
+units = np.argsort(-np.linalg.norm(dW1, axis=0))[:8]     # the 8 hidden units that training changed most
+fig, axes = plt.subplots(2, 8, figsize=(11, 3.6), layout="constrained")
+for row, (M, what) in enumerate([(W1, "trained\nW1"), (dW1, "change\nW1 - W1_init")]):
+    vmax = np.abs(M[:, units]).max()                  # symmetric colour scale: white = 0
+    for ax, j in zip(axes[row], units):
+        im = ax.imshow(M[:, j].reshape(8, 8), cmap="RdBu", vmin=-vmax, vmax=vmax); ax.set_xticks([]); ax.set_yticks([])
+        if row == 0:
+            ax.set_title(f"unit {j}", fontsize=8)
+    axes[row, 0].set_ylabel(what, fontsize=8)
+    fig.colorbar(im, ax=axes[row], shrink=0.9, label="weight" if row == 0 else "weight change")
+fig.suptitle("First-layer weights of the plain model as 8 x 8 pixel images (the 8 units that training changed most)")
+plt.show()
+corr = [np.corrcoef(W1[:, j], W1_init[:, j])[0, 1] for j in range(W1.shape[1])]
+print(f"correlation of each trained column with its initial value: median {np.median(corr):.2f};  "
+      f"relative size of the change ||W1 - W1_init|| / ||W1_init|| = {np.linalg.norm(dW1) / np.linalg.norm(W1_init):.2f}")
+
+# do the four 95% intervals overlap? (a common point exists if the largest lower end is below the smallest upper end)
+lo_max = max(v[1] for v in results.values()); hi_min = min(v[2] for v in results.values())
+if lo_max <= hi_min:
+    print(f"All four 95% intervals contain [{lo_max:.4f}, {hi_min:.4f}]: on 360 test images the differences between the variants are not resolvable.")
+else:
+    print("Not all intervals overlap: check that the difference survives other seeds and splits before claiming it.")
 """
 
 PROJECT_STARTER = r"""
@@ -1396,12 +1754,15 @@ assert np.allclose(_L1.dW, np.array([[-0.05, 0.05], [0.2, 0.1], [-0.3, 0.0]]))
 _mse5 = lambda Z, y: (0.5 * np.sum((Z - y) ** 2) / len(Z), (Z - y) / len(Z))
 assert ns["grad_check"](_net5, _mse5, _X5, _y5) < 1e-8
 
-# Ex 6 hidden: He std for n_in=512, and the propagated std under He (range check only) and scale 0.05 (hash)
+# Ex 6 hidden: He std for n_in=300 (hash); the propagated std under He is checked against the exact recipe value
 HASH_6_HE = sha_of(ns["he_std"](300), decimals=3)      # 0.08165, safely away from a rounding boundary
 _std_he = ns["propagate_std"](ns["he_std"](256), depth=10, width=256, act="relu")
 _std_small = ns["propagate_std"](0.05, depth=10, width=256, act="relu")
-print("ex6 he_std(512):", ns["he_std"](512), " propagated std He:", _std_he, " scale 0.05:", _std_small, " xavier(256,256):", ns["xavier_std"](256, 256))
+_std_tanh_x = ns["propagate_std"](np.sqrt(1 / 256), depth=10, width=256, act="tanh")
+print("ex6 he_std(300):", ns["he_std"](300), " propagated std He:", _std_he, " scale 0.05:", _std_small,
+      " Xavier + tanh:", _std_tanh_x, " xavier(256,256):", ns["xavier_std"](256, 256))
 assert 0.6 < _std_he < 1.5
+assert round(_std_tanh_x, 3) == 0.235                  # the explanation quotes "0.235 with this recipe"
 
 # Ex 7: batch-norm numbers
 _Z7 = np.array([[1.], [2.], [3.], [6.]]); _Y7, _c7 = ns["batchnorm_forward"](_Z7, np.array([2.0]), np.array([1.0]))
@@ -1727,9 +2088,10 @@ For $z = \sum_j w_j x_j$ with independent zero-mean weights and inputs, $\operat
 ReLU halves the second moment of a symmetric input, so the per-layer factor on the variance is $n_{\text{in}}\sigma_w^2/2$: exactly
 1 for He scaling, $0.32$ for scale 0.05 (giving $0.32^{5} \approx 0.003$ on the standard deviation after 10 layers) and
 $2.88$ for scale 0.15 (giving a factor of about $2.88^{5} \approx 200$ on the standard deviation). For tanh, which is close to the identity
-near zero and discards nothing, the factor is $n_{\text{in}}\sigma_w^2$ and Xavier's $1/n_{\text{in}}$ keeps the scale (the saturation
-of tanh shrinks it somewhat below 1). The checks rerun the exact random recipe, which is why the order "draw `W`
-after `A`" matters.
+near zero and discards nothing, the factor is $n_{\text{in}}\sigma_w^2$ and Xavier's $1/n_{\text{in}}$ keeps the scale roughly level (the
+curvature of tanh, $\tanh(z)^2 < z^2$, still shrinks it slowly — to about 0.23 after ten layers (0.235 with this recipe's seed and batch of 1,000;
+the lesson's batch of 512 gives 0.230) — but not geometrically).
+The checks rerun the exact random recipe, which is why the order "draw `W` after `A`" matters.
 """)
 
 # ------------------------------------------------------------------ 7
@@ -1839,12 +2201,12 @@ try:
     mean_val = float(outs.mean())
     A_rand = r8.normal(size=(50, 40))
     avg = np.mean([dropout_forward(A_rand, 0.5, r8)[0] for _ in range(400)], axis=0)
-    max_dev = float(np.max(np.abs(avg - A_rand)))
+    mean_dev = float(np.mean(np.abs(avg - A_rand)))
 except Exception:
-    frac_zero = mean_val = max_dev = None
+    frac_zero = mean_val = mean_dev = None
 check('about 30% of entries are dropped at p = 0.3', frac_zero is not None and 0.28 < frac_zero < 0.32)
 check('mean of the dropped activations stays ~1 (expectation preserved)', mean_val is not None and 0.98 < mean_val < 1.02)
-check('average over 400 masks reproduces A to within 0.4', max_dev is not None and max_dev < 0.4)
+check('average over 400 masks reproduces A (mean |error| < 0.05)', mean_dev is not None and mean_dev < 0.05)
 try:
     G8 = np.array([1.0, 1.0, 1.0, 1.0]); back = np.asarray(dropout_backward(G8, mask), dtype=float)
     back_ok = np.allclose(back, mask)
@@ -1856,8 +2218,10 @@ check('backward multiplies by the same mask', bool(back_ok))
 $E[\text{mask}_{ij}] = (1 - p)\cdot\frac{1}{1-p} = 1$, so $E[A \odot \text{mask}] = A$: the next layer sees inputs of the same
 expected scale during training as at test time, and inference is simply "no mask" — no rescaling needed. The
 variance added is $A_{ij}^2\, p/(1-p)$, so dropout is multiplicative noise whose relative size grows with $p$; averaging
-over many masks recovers $A$ with error $\propto 1/\sqrt{\text{number of masks}}$, which is why the tolerance in the check is
-loose. The backward pass is the same mask applied to the upstream gradient (dropped units receive no gradient,
+over $K$ masks recovers $A$ with an error of standard deviation $|A_{ij}|\sqrt{p/((1-p)K)}$, which is $0.05\,|A_{ij}|$ for
+$p = 0.5$ and $K = 400$. That is why the check asks for a *mean* absolute error below 0.05 (a correct mask gives about
+0.03, a mask without the $1/(1-p)$ about 0.4) rather than a bound on the worst of the 2,000 entries, which depends on
+luck. The backward pass is the same mask applied to the upstream gradient (dropped units receive no gradient,
 survivors receive $1/(1-p)$ times theirs). The classic wrong turn is forgetting the $1/(1-p)$ and then needing to
 multiply activations by $(1 - p)$ at test time, as the original dropout paper did.
 """)
@@ -1948,7 +2312,8 @@ check_hash('hidden: dL/dw for G = ones', dw_ones, '{HASH_10}')
 Row $i$ of $T$ holds the kernel starting at column $i$, so $(Tx)_i = \sum_j w_j x_{i+j}$: a convolutional layer is a dense layer
 whose weight matrix is sparse (each output sees $m$ inputs, its receptive field) and whose non-zero entries are tied
 along the diagonals (translation equivariance). The backward rules are then Module 06's matrix rules: $\partial x = T^\top G$,
-which is the full convolution of $G$ with the kernel (not flipped here, because the forward pass was a cross-correlation),
+which is the full convolution of $G$ with the kernel (not flipped here, because the forward pass was a cross-correlation;
+equivalently, a full cross-correlation of $G$ with the flipped kernel),
 and $\partial w_j = \sum_i G_i x_{i+j}$, which sums the gradient over every position where the shared weight was used —
 broadcast in the forward pass ⇒ sum in the backward pass, exactly as for a bias. Three parameters instead of 35, and
 the same backward machinery.
@@ -1976,7 +2341,9 @@ digits = load_digits(); X_all, y_all = digits.data, digits.target
    dropout 0.3, weight decay $10^{-2}$, both.
 4. For each variant report the test accuracy with a 95 percent **bootstrap confidence interval** (Module 10: resample
    the per-example correct/incorrect indicators 2,000 times) and plot the training and test loss curves.
-5. Visualise 16 columns of the first-layer weight matrix as $8 \times 8$ images — they are pixel templates.
+5. Visualise a few columns of the first-layer weight matrix as $8 \times 8$ images, next to the same columns of the
+   learned change $W_1 - W_1^{(0)}$ (keep a copy of the initial weights, or rebuild the model with the same seed).
+   After 30 epochs (690 steps with mini-batches of 64), which of the two looks like a pixel template?
 6. State in one sentence whether the differences between variants are resolvable on 360 test images.
 """,
     rubric_md=r"""
@@ -1984,8 +2351,8 @@ digits = load_digits(); X_all, y_all = digits.data, digits.target
 - Standardisation uses training-set statistics only, and the initial loss is within 0.1 of $\ln 10 \approx 2.30$.
 - The training loop reshuffles every epoch, applies dropout only in training mode, and reaches at least 95 percent test accuracy for every variant.
 - Each accuracy is reported with a bootstrap confidence interval, and the conclusion about the variants refers to the overlap of those intervals rather than to the point estimates.
-- The loss curves have titles and axis labels, use a log scale for the loss, and show the regularised variants with a higher training loss than the plain model.
-- The first-layer weight images are plotted with a symmetric colour scale, and you can say in one sentence what a column of $W_1$ means.
+- The loss curves have titles and axis labels, use a log scale for the loss, and show the dropout variants with a higher training loss than the plain model for most of the run.
+- The first-layer weight images (trained columns and their learned change) are plotted with a symmetric colour scale and a colourbar, and you can say in one sentence what a column of $W_1$ means and why the trained columns still look noisy.
 """,
     solution_sketch_md=r"""
 Reuse everything built above: `Dense`/`ReLU`/`MLP` and `grad_check` (Exercise 5), `log_softmax` (Exercise 3) and the
@@ -1993,10 +2360,19 @@ $(P - Y)/n$ gradient (Exercise 4) combined into one `softmax_ce(Z, y)` returning
 wrapping Exercise 8's functions with a `training` flag. Adam is twenty lines (two moment estimates with bias
 correction; add `weight_decay * p` to the update for the decoupled AdamW form). The training loop is forward →
 loss → backward → step over shuffled mini-batches of 64, with a `set_training(model, False)` before each evaluation.
-With Adam at $3 \times 10^{-3}$ all four variants reach 97–99 percent in 30 epochs; the bootstrap intervals are about
-$\pm 1.3$ percentage points wide and overlap, so the honest conclusion is that regularisation changes the *loss curves*
-visibly (higher training loss, lower and flatter test loss) but not the accuracy measurably on 360 test digits. The
-columns of $W_1$, reshaped to $8 \times 8$, are stroke-like templates — positive weights where a hidden unit expects ink.
+With Adam at $3 \times 10^{-3}$ all four variants reach about 98 percent in 30 epochs (in the reference run each gets
+354 of the 360 test digits right); the bootstrap intervals, about $[96.9, 99.4]$ percent, overlap completely, so the
+honest conclusion is that on 360 test digits the variants cannot be told apart by accuracy. The loss curves do differ:
+dropout raises the training loss during most of the run and lowers the final test loss from 0.066 to about 0.056,
+while weight decay $10^{-2}$ is too weak at this learning rate to change either curve (AdamW shrinks a weight by only
+about 2 percent over 690 steps, $(1 - 3 \times 10^{-5})^{690} = 0.98$). After only 690 steps each column of $W_1$ is
+still dominated by its random initialisation (median correlation with it about 0.85), so the raw weights look like
+noise; the learned change $W_1 - W_1^{(0)}$ is smoother — a blob-like pixel template, blue where ink in that pixel
+switches the hidden unit on and red where it switches it off. The red stripe down the left edge of most change images
+is the exception: those pixels are blank in more than 99 percent of the training digits, so after standardisation each
+is an almost constant small negative number (about $-0.04$) and its weight acts as a second bias. Its gradient is that
+constant times the bias's gradient, and Adam's step ignores the scale of a gradient, so the weight moves by up to minus
+the bias's own change ($-0.32$ against $+0.32$ for unit 92) — not because ink there switches the unit off.
 """,
     solution_code=PROJECT_SOLUTION,
     starter=PROJECT_STARTER,
