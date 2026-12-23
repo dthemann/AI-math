@@ -4,7 +4,7 @@
 
 > A complete, self-paced course that builds the mathematical foundation behind modern machine learning — from vectors and gradients to transformers, diffusion models and reinforcement learning — with every concept explained in depth, grounded in real-world examples, implemented from scratch in NumPy, and tested with self-checking exercises.
 
-**19 modules · 6 parts · 57 notebooks · ~175,000 words of concept guides · 220 exercises · 1,100+ automatic self-checks · ~200 figures**
+**19 modules · 6 parts · 57 notebooks · ~220,000 words of concept guides · 220 exercises · 1,100+ automatic self-checks · ~440 figures**
 
 ---
 
@@ -54,7 +54,7 @@ A module takes roughly **6–10 hours** to work through properly (guide + lesson
 | # | Module | You will be able to… |
 |---|--------|----------------------|
 | 10 | [Estimation and sampling](part-4-statistics/10-estimation-and-sampling/README.md) | Reason about estimators (bias, variance, MSE, consistency), standard errors, sampling distributions, confidence intervals and the bootstrap; plan sample sizes; put honest error bars on model metrics. |
-| 11 | [Likelihood and Bayesian inference](part-4-statistics/11-likelihood-and-bayesian-inference/README.md) | Derive maximum-likelihood estimators and Fisher information; see how MLE produces every standard loss function and MAP produces regularisation; update conjugate posteriors; run a Bayesian A/B test. |
+| 11 | [Likelihood and Bayesian inference](part-4-statistics/11-likelihood-and-bayesian-inference/README.md) | Derive maximum-likelihood estimators and Fisher information; see how MLE produces the standard loss functions and MAP produces regularisation; update conjugate posteriors; run a Bayesian A/B test. |
 | 12 | [Hypothesis testing and experiments](part-4-statistics/12-hypothesis-testing-and-experiments/README.md) | Design and analyse experiments: p-values, power, t-, chi-square and permutation tests, multiple-comparison corrections, A/B testing and clinical-trial logic; compare ML models without fooling yourself. |
 
 ### Part V — From statistics to learning: why generalisation works
@@ -95,7 +95,7 @@ python tools/run_notebooks.py                 # executes all 57 notebooks and ch
 python tools/run_notebooks.py part-3-probability   # just one part
 ```
 
-The GitHub Actions workflow in `.github/workflows/notebooks.yml` does the same on every push.
+The GitHub Actions workflow in `.github/workflows/notebooks.yml` does the same on every push to `main` and on every pull request.
 
 ## Learning principles behind the design
 
