@@ -460,8 +460,8 @@ plt.tight_layout(); plt.show()
 
 nb.md(r"""
 **Notice that** moving one residual from 2 to 4 costs 6 more nats under the Gaussian (2.92 to 8.92) but only 2
-more under the Laplace (2.69 to 4.69): that is the SSE $\times 3.2$ against MAE $\times 1.5$ of the printout. A
-loss function is a belief about the noise, and the Gaussian believes large residuals are nearly impossible. On
+more under the Laplace (2.69 to 4.69): that is the SSE $\times 3.2$ against MAE $\times 1.5$ of the printout. Read as a
+likelihood, a loss function is a belief about the noise, and the Gaussian believes large residuals are nearly impossible. On
 the right, the cost is gentle until the true class gets a tiny probability, then it grows without bound.
 """)
 
@@ -866,7 +866,7 @@ nb.md(r"""
 - MSE and the Gaussian NLL have the same argmin; BCE equals the negative mean Bernoulli log-likelihood; gradient ascent on $\ell$ reproduces `LogisticRegression`.
 - Posterior $\propto$ prior $\times$ likelihood, computable on a grid for any prior; conjugate pairs make it arithmetic on pseudo-counts, and sequential = batch.
 - MAP with a Gaussian prior is ridge with $\lambda = \sigma^2/\tau^2$, verified against `Ridge` for several $\tau$.
-- The posterior predictive is wider than the plug-in prediction (variance factor $(a+b+m)/(a+b+1)$) and never predicts "impossible" after zero failures.
+- The posterior predictive is usually wider than the plug-in prediction (variance factor $(a+b+m)/(a+b+1)$) and never predicts "impossible" after zero failures.
 - Bayesian A/B testing gives $P(B > A \mid \mathcal{D})$ and expected losses — a different question from the $p$-value, answered on the same data.
 
 **Next:** open `exercises.ipynb` and work through the self-checked problems; the solutions notebook has reference implementations.

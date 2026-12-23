@@ -1,6 +1,6 @@
 # Notation
 
-The course uses one consistent notation throughout. When a module needs something extra, it defines it on first use.
+This page lists the symbols of the course, in the bold type of the glossary. The concept guides mostly set matrices in plain italics ($X$, $W$) and, outside Modules 01, 02 and 04, vectors too ($x$, $w$); there $x_i$ can also be the $i$-th data point. When a module needs something extra, it defines it on first use.
 
 ## Scalars, vectors, matrices
 
@@ -9,7 +9,7 @@ The course uses one consistent notation throughout. When a module needs somethin
 | $a, b, \lambda, \alpha$ | scalars | lower-case italic |
 | $\mathbf{x}, \mathbf{w}, \mathbf{v}$ | vectors (column vectors) | bold lower-case; $\mathbf{x} \in \mathbb{R}^d$ |
 | $x_i$ | the $i$-th component of $\mathbf{x}$ | indices start at 1 in text, at 0 in code |
-| $\mathbf{x}^{(i)}$ | the $i$-th data point (a vector) | superscript in parentheses |
+| $\mathbf{x}_i$ | the $i$-th data point (a vector) | row $i$ of $\mathbf{X}$ |
 | $\mathbf{A}, \mathbf{W}, \mathbf{\Sigma}$ | matrices | bold upper-case; $\mathbf{A} \in \mathbb{R}^{m \times n}$ has $m$ rows, $n$ columns |
 | $A_{ij}$ | entry in row $i$, column $j$ | |
 | $\mathbf{X}$ | the data (design) matrix | $n \times d$: one **row per sample**, one column per feature |
@@ -64,9 +64,9 @@ The course uses one consistent notation throughout. When a module needs somethin
 | $\mathbf{\Sigma}$ | covariance matrix |
 | $X \perp Y$ | independence |
 | $\hat{\theta}$ | an estimator / estimate of $\theta$ |
-| $\mathcal{L}(\theta)$, $\ell(\theta)$ | likelihood, log-likelihood |
+| $L(\theta)$, $\ell(\theta)$ | likelihood, log-likelihood (Module 11, and $\ell$ in the deviance formula of Module 13; elsewhere $L$ and $\ell$ are losses unless the guide says otherwise) |
 | $p(\theta)$, $p(\theta \mid \mathcal{D})$ | prior, posterior |
-| $\mathcal{D} = \{(\mathbf{x}^{(i)}, y^{(i)})\}_{i=1}^n$ | the data set |
+| $\mathcal{D} = \{(\mathbf{x}_i, y_i)\}_{i=1}^n$ | the data set |
 | $H_0$, $H_1$ | null and alternative hypotheses |
 | $\alpha$, $\beta$, $1-\beta$ | significance level, type-II error rate, power |
 | $H(X)$, $H(p, q)$, $D_{\mathrm{KL}}(p \,\Vert\, q)$, $I(X; Y)$ | entropy, cross-entropy, KL divergence, mutual information |
@@ -78,7 +78,7 @@ The course uses one consistent notation throughout. When a module needs somethin
 | Symbol | Meaning |
 |--------|---------|
 | $h \in \mathcal{H}$ | a hypothesis (model) in a hypothesis class |
-| $L(y, \hat{y})$ | loss function |
+| $\ell(\hat{y}, y)$; $L$, $\mathcal{L}$ | loss of one prediction; the training loss, over the data or for one example ($\mathcal{L}$ is also the Lagrangian in Modules 05 and 14 and the ELBO in Module 18) |
 | $R(h)$, $\hat{R}(h)$ | true (expected) risk, empirical risk |
 | $\mathrm{VC}(\mathcal{H})$ | VC dimension |
 | $\lambda$ | regularisation strength |
@@ -90,7 +90,7 @@ The course uses one consistent notation throughout. When a module needs somethin
 
 ## Code conventions
 
-* `rng = np.random.default_rng(seed)` is the only source of randomness; samples are drawn with `rng.normal`, `rng.uniform`, `rng.choice`, …
-* Data matrices are `X.shape == (n_samples, n_features)`; weights are `w.shape == (n_features,)` or `W.shape == (n_in, n_out)`, so that a layer is `X @ W + b`.
+* `rng = np.random.default_rng(seed)` is the source of randomness, except in a few scikit-learn and SciPy calls with a fixed `random_state`; samples are drawn with `rng.normal`, `rng.uniform`, `rng.choice`, …
+* Data matrices are `X.shape == (n_samples, n_features)`; weights are `w.shape == (n_features,)` or `W.shape == (n_in, n_out)`, so that a layer is `X @ W + b`. Modules 02 and 06 and the LoRA section of Module 17 write a layer for one column vector instead, `W @ x + b`; there `W.shape == (n_out, n_in)`, and Module 06 computes a batch as `X @ W.T + b`.
 * `@` is matrix multiplication, `*` is element-wise multiplication.
 * Logarithms are natural (`np.log`) unless a formula explicitly uses $\log_2$ (bits).

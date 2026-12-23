@@ -809,8 +809,9 @@ Scale 0.01 multiplies the variance by $256 \times 10^{-4} = 0.0256$ per layer �
 are $10^{-8}$ (the ReLU ones $3 \times 10^{-10}$, because the ReLU halves the variance again), and so are the gradients
 that flow back through the same matrices. Scale 1.0 multiplies the variance by 256 per layer (128 after the ReLU
 halves it), so the ReLU activations grow by a factor of about 11 per layer to $3 \times 10^{10}$ after ten; the gradients
-grow the same way, and the first update is a huge step in a random direction. The tanh chain does not blow up — its
-units saturate at $\pm 1$ instead, which kills the gradient a different way. Xavier lets tanh activations decay only
+grow the same way, and the first update is a huge step in a random direction. The tanh activations do not blow up — the
+units saturate at $\pm 1$ instead — but the gradient still grows, about threefold per layer, because the few units
+near zero pass on enough of it. Xavier lets tanh activations decay only
 slowly (to 0.23 after ten layers, because $\tanh(z)^2 < z^2$) instead of geometrically, but lets ReLU activations
 shrink by $\sqrt{1/2}$ per layer (to 0.028 after ten); He's extra factor of 2 compensates for the half of the signal
 the ReLU discards. The right scale is not a tuning knob — it is $n_{\text{in}} \sigma_w^2 = 1$ or $2$, which you compute.
@@ -1193,8 +1194,9 @@ nb.md(r"""
 * Initialisation is a calculation: $\operatorname{Var}(z) = n_{\text{in}} \sigma_w^2 \sigma_x^2$, so $\sigma_w^2 = 1/n_{\text{in}}$ (tanh) or
   $2/n_{\text{in}}$ (ReLU); scale 0.01 at width 256 loses eight (tanh) to ten (ReLU) orders of magnitude in ten layers,
   and scale 1.0 gains ten with ReLU (tanh saturates at $\pm 1$ instead).
-* Gradients through depth are products of Jacobians: sigmoid chains vanish like $4^{-L}$, badly scaled tanh
-  chains too, and twice the He variance makes a ReLU chain explode; ReLU + He, batch norm and residual connections
+* Gradients through depth are products of Jacobians: sigmoid chains with weights at the
+  usual scale vanish like $4^{-L}$, tanh chains
+  also vanish when their weights are too small, and twice the He variance makes a ReLU chain explode; ReLU + He, batch norm and residual connections
   ($I + J$) keep the product near 1.
 * Batch norm standardises per unit over the batch, has a non-trivial backward pass, is scale-invariant, and
   must use running statistics at inference.
@@ -2241,7 +2243,7 @@ ex.add_conceptual(
     answer_md=r"""
 1. $(\cdots((XW_1 + b_1)W_2 + b_2)\cdots)W_{20} + b_{20} = X(W_1 W_2 \cdots W_{20}) + b'$: a single affine map. The network
    can represent exactly what linear (or logistic) regression can — one hyperplane — with 19 redundant factorisations
-   of one matrix, worse conditioning, and more parameters. Depth adds expressive power only through a non-polynomial
+   of one matrix, worse conditioning, and more parameters. Depth adds expressive power only through a
    nonlinearity between the layers.
 2. A ReLU zeroes the negative half of a symmetric pre-activation, so $E[\mathrm{ReLU}(z)^2] = \tfrac12 E[z^2]$. The next layer's
    pre-activation variance is therefore $n_{\text{in}} \sigma_w^2 \cdot \tfrac12 \sigma_z^2$, and keeping it equal to $\sigma_z^2$ requires

@@ -696,10 +696,10 @@ nb.md(r"""
 With $\eta = 0.19 > 2/11$ the loss dips for two steps (the large flat component still shrinks
 by a factor $0.81$ per step) and then explodes, because the sharp direction is multiplied by
 $-1.09$ each step; with $\eta = 1/6$ both directions contract by $5/6$ per step. The learning
-rate is dictated by the *largest* curvature while progress along the *smallest* curvature is
-what takes long — the conditioning story of Module 05. To see the two directions separately,
-follow the iterates themselves and split each one into its components along the eigenvectors
-of $H$.
+rate is limited by the *largest* curvature, and for steps well below that limit, progress along
+the *smallest* curvature is what takes long — the conditioning story of Module 05. To see the two
+directions separately, follow the iterates themselves and split each one into its components along
+the eigenvectors of $H$.
 """)
 
 nb.code(r"""

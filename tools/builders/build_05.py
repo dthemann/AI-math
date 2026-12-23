@@ -99,8 +99,8 @@ Notice that the derivative is negative at $w = 2.0$ and positive at $w = 2.1$: t
 $w^\star = 2.036$ sits between them, exactly where $\mathrm{d}L/\mathrm{d}w$ crosses zero. On the
 right, the contours of $x^2 - y^2$ form a cross at the origin: the Hessian $\mathrm{diag}(2, -2)$
 has one positive and one negative eigenvalue. In high dimensions saddles are far more common than
-local minima, and most "the loss has plateaued" moments in deep learning are slow passages near
-saddles, not convergence.
+local minima, and many "the loss has plateaued" moments in deep learning are slow passages near
+saddles or across flat regions, not convergence.
 
 What does gradient descent actually do near that saddle? The gradient is $(2x, -2y)$, so one step with
 step size $\eta$ multiplies $x$ by $1 - 2\eta$ and $y$ by $1 + 2\eta$. We start four runs at $x_0 = 1.5$,
@@ -394,7 +394,7 @@ nb.md(r"""
 Same data, same model, same optimum — but the raw parametrisation needs a step below
 $2.5\times10^{-7}$ and roughly $\kappa/2 \approx 6\times10^{10}$ of them for every factor $e$ of error
 reduction, while the standardised one
-is solved in a single step. **Standardise your inputs** is a theorem about $\kappa$, not a
+is solved in a single step. **Standardise your inputs** is a rule of thumb that rests on a theorem about $\kappa$, not a
 superstition.
 
 **Try it yourself:** in the contour experiment set the eigenvalues to `[1.0, 100.0]` (so $\kappa = 100$)
@@ -582,8 +582,9 @@ $5.1\times10^{-4}$ for the $1/t$ decay and $5.2\times10^{-2}$ for the constant s
 of magnitude better) using exactly the same gradients. Large-model training recipes (warm-up, then cosine
 decay to 10% of the peak) are this experiment at scale.
 
-**Try it yourself:** change the batch-8 constant step to `eta / 4`. The noise floor drops by about
-4x, but how many more epochs does the first phase take?
+**Try it yourself:** change the batch-8 constant step to `eta / 4`. The noise floor drops about
+ninefold (fourfold is the rule for small steps, and $\eta = 1/L$ is not one). How many more epochs does the first
+phase take?
 """)
 
 # ---------------------------------------------------------------- 5. momentum & adaptive
@@ -677,7 +678,8 @@ along the valley, not a much larger stable step.
 Adam's running averages start at zero, so for small $t$ the raw $m_t$ and $v_t$ are biased towards
 zero — but not by the same factor. Without correction the first step would be
 $\eta\,(1-\beta_1) g / \sqrt{(1-\beta_2) g^2} = \eta \cdot 0.1/\sqrt{0.001} \approx 3.16\,\eta$. With correction it is
-exactly $\eta\,\mathrm{sign}(g)$ (ignoring $\epsilon$), whatever the magnitude of $g$.
+exactly $\eta\,\mathrm{sign}(g)$ (ignoring $\epsilon$), whatever the magnitude of $g$. The update
+subtracts it, so every parameter with a non-zero gradient moves by $\eta$ against the sign of its gradient.
 """)
 
 nb.code(r"""
@@ -806,8 +808,9 @@ nb.md(r"""
 ### The same optimisers on a real problem: logistic regression
 
 The breast-cancer data (569 tumours, 30 features) with standardised features and a small ridge
-term $\lambda = 10^{-2}$. The loss is convex, so every method converges to the *same* optimum; what
-differs is how fast. We log the loss for 300 full-batch steps of each method.
+term $\lambda = 10^{-2}$. The loss is convex and, thanks to this term, has exactly one minimum,
+so every method heads for the *same* optimum; what
+differs is how fast and how close it gets. We log the loss for 300 full-batch steps of each method.
 """)
 
 nb.code(r"""
@@ -1159,7 +1162,7 @@ plt.title("Early stopping: validation loss turns around while training loss keep
 nb.md(r"""
 Notice that the unregularised model fitted on 120 samples drives its training loss towards zero
 while the validation loss bottoms out early and then rises — overfitting, visible as a curve.
-Stopping at the validation minimum is both a stopping rule and a regulariser; Module 13 makes the
+Stopping at the validation minimum is both a stopping rule and a regulariser; Module 15 makes the
 link to ridge regression precise (for a quadratic loss, GD stopped at step $k$ behaves like ridge
 with $\lambda \approx 1/(\eta k)$).
 
@@ -1171,8 +1174,8 @@ validation curve should flatten instead of turning up.
 nb.md(r"""
 ## Summary
 
-* A learning problem is $\min_\theta L(\theta)$; stationary points include saddles, and in high
-  dimensions saddles, not local minima, are what slow training down.
+* A learning problem is $\min_\theta L(\theta)$; stationary points include saddles, and when the
+  loss stops falling in high dimensions, the cause is often a saddle or a flat region, not a minimum.
 * Convexity ($\nabla^2 L \succeq 0$) makes every stationary point a global minimum; linear and
   logistic regression are convex, neural networks are not.
 * On a quadratic, GD converges iff $\eta < 2/L$, fastest at $\eta = 2/(L+\mu)$ with rate
@@ -1182,7 +1185,8 @@ nb.md(r"""
 * Momentum accumulates along-valley velocity ($\sqrt\kappa$ instead of $\kappa$); RMSProp and Adam give
   each parameter its own step; Adam's bias correction makes its first step $\eta\,\mathrm{sign}(g)$ (up to $\epsilon$)
   and keeps the early steps $\approx\eta$.
-* Newton's method squares the error each iteration but costs $O(d^3)$; L-BFGS is the practical
+* Near a minimum with a positive-definite Hessian, Newton's method squares the error each iteration,
+  but it costs $O(d^3)$; L-BFGS is the practical
   version, and it is what `LogisticRegression` runs.
 * At a constrained optimum the level set is tangent to the constraint: $\nabla f + \lambda\nabla h = 0$;
   the multiplier is the shadow price, and KKT adds $\mu \ge 0$ and complementary slackness.
@@ -1991,7 +1995,7 @@ check('heavy ball is at least 5x faster', k_gd is not None and k_hb is not None 
 GD with the optimal step contracts by $0.980$ per step, so it needs about $\ln(10^{-6}\!/\!\sqrt2)/\ln 0.98 \approx 700$
 steps; the tuned heavy ball contracts by $0.818$ and needs about 95. The ratio, $\approx 7.5$, is
 close to $\sqrt\kappa\,/\,1.3$ — the promised $\sqrt\kappa$ speed-up up to a constant. Momentum achieves this
-because the sideways (stiff-direction) kicks alternate in sign and cancel in $v$, while the
+because the sideways (stiff-direction) kicks alternate in sign and partly cancel in $v$, while the
 along-valley pushes accumulate. Note that the optimal $\beta \approx 0.67$ is *smaller* than the
 usual 0.9: with $\beta = 0.9$ and $\eta = 1/L$ the heavy ball needs 264 steps here — still 2.7x
 better than GD, but the constants matter.

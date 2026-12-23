@@ -1,6 +1,6 @@
 # Glossary
 
-This glossary collects the terms the nineteen concept guides define, in alphabetical order. Each entry gives a short definition in the course's notation (bold lower-case for vectors, bold upper-case for matrices, a data matrix $\mathbf{X}$ of size $n \times d$ with one row per sample), one formula where it helps, and an arrow to the module whose concept guide introduces the term; when a term is central to several modules, the others are named in the text. Use it to look something up mid-module rather than to learn from scratch: the definitions assume the surrounding section. Symbols and spellings follow [notation.md](notation.md). Acronyms (ELBO, KL, MLE, SVD, …) are listed under their first letter; Greek-letter terms such as ε-greedy are spelled out.
+This glossary collects the terms the nineteen concept guides define, in alphabetical order. Each entry gives a short definition in a uniform notation (bold lower-case for vectors, bold upper-case for matrices, a data matrix $\mathbf{X}$ of size $n \times d$ with one row per sample), one formula where it helps, and an arrow to the module whose concept guide introduces the term; when a term is central to several modules, the others are named in the text. Use it to look something up mid-module rather than to learn from scratch: the definitions assume the surrounding section. Symbols and spellings follow [notation.md](notation.md). Acronyms (ELBO, KL, MLE, SVD, …) are listed under their first letter; Greek-letter terms such as ε-greedy are spelled out.
 
 ## A
 
@@ -8,7 +8,7 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **A/B test** — A randomised controlled experiment comparing a control variant A with a treatment variant B on a pre-registered primary metric, analysed with a two-sample test (frequentist) or a posterior over the lift (Bayesian, Module 11). The sample size per arm for a two-sample z-test is $n = 2(z_{1-\alpha/2} + z_{1-\beta})^2\sigma^2/\delta^2$. → [Module 12](../part-4-statistics/12-hypothesis-testing-and-experiments/README.md)
 
-**Activation function** — The element-wise non-linearity $\phi$ applied after a layer's affine map, $\mathbf{A} = \phi(\mathbf{Z})$; without one, stacked layers collapse into a single affine map. The course uses sigmoid, tanh, ReLU, leaky ReLU, softplus, SiLU and GELU; their derivatives are what backpropagation multiplies by (Module 04 derives them). → [Module 16](../part-6-deep-learning-and-modern-ai/16-neural-networks-from-scratch/README.md)
+**Activation function** — The element-wise non-linearity $\phi$ applied after a layer's affine map, $\mathbf{A} = \phi(\mathbf{Z})$; without one, stacked layers collapse into a single affine map. The course uses sigmoid, tanh, ReLU, leaky ReLU, softplus, SiLU and GELU; their derivatives are what backpropagation multiplies by (Module 04 derives those of sigmoid, tanh, ReLU and softplus). → [Module 16](../part-6-deep-learning-and-modern-ai/16-neural-networks-from-scratch/README.md)
 
 **Adam and AdamW** — Adaptive optimisers that keep bias-corrected running means of the gradient ($\hat{\mathbf{m}}_t$) and of its square ($\hat{\mathbf{v}}_t$) and step $\boldsymbol{\theta} \leftarrow \boldsymbol{\theta} - \eta\,\hat{\mathbf{m}}_t/(\sqrt{\hat{\mathbf{v}}_t} + \epsilon)$. AdamW applies the weight decay $\eta\lambda\boldsymbol{\theta}$ outside the adaptive scaling. → [Module 05](../part-2-calculus-and-optimization/05-optimization/README.md)
 
@@ -38,7 +38,7 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Bandit (multi-armed)** — A sequential decision problem with $K$ arms of unknown mean reward and no state: each round you pull one arm and observe its reward. It isolates the exploration–exploitation trade-off; ε-greedy, UCB1 and Thompson sampling are the standard strategies. → [Module 19](../part-6-deep-learning-and-modern-ai/19-markov-decision-processes-and-rl/README.md)
 
-**Base-rate fallacy** — Confusing $P(\text{positive test} \mid \text{disease})$ with $P(\text{disease} \mid \text{positive test})$; when prevalence is low, even a sensitive and specific test produces mostly false positives. The fix is Bayes' theorem or a natural-frequency table. → [Module 07](../part-3-probability/07-probability-foundations/README.md)
+**Base-rate fallacy** — Confusing $P(\text{positive test} \mid \text{disease})$ with $P(\text{disease} \mid \text{positive test})$; when prevalence is low, even a sensitive and specific test can produce mostly false positives. The fix is Bayes' theorem or a natural-frequency table. → [Module 07](../part-3-probability/07-probability-foundations/README.md)
 
 **Basis** — A set of linearly independent vectors whose span is the whole space, so that every vector has unique coordinates in it. In an orthonormal basis the coordinates are dot products, $c_i = \mathbf{x}\cdot\mathbf{q}_i$. → [Module 01](../part-1-linear-algebra/01-vectors-and-geometry/README.md)
 
@@ -68,7 +68,7 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Bonferroni correction** — Test each of $m$ hypotheses at level $\alpha/m$ so that the family-wise error rate is at most $\alpha$ (by the union bound). Valid under any dependence but conservative; Holm's step-down version is uniformly more powerful. → [Module 12](../part-4-statistics/12-hypothesis-testing-and-experiments/README.md)
 
-**Bootstrap** — Estimate the sampling distribution of any statistic by resampling the data with replacement $B$ times and recomputing the statistic: the standard deviation of the resampled values is the bootstrap standard error, and their $\alpha/2$ and $1 - \alpha/2$ quantiles give the percentile interval. → [Module 10](../part-4-statistics/10-estimation-and-sampling/README.md)
+**Bootstrap** — Estimate the sampling distribution of a statistic by resampling the data with replacement $B$ times and recomputing the statistic: the standard deviation of the resampled values is the bootstrap standard error, and their $\alpha/2$ and $1 - \alpha/2$ quantiles give the percentile interval. → [Module 10](../part-4-statistics/10-estimation-and-sampling/README.md)
 
 **Bootstrapping (reinforcement learning)** — Updating a value estimate toward a target that itself contains an estimate, as TD(0) does with $r + \gamma V(s')$. It makes online learning possible and is one leg of the deadly triad. → [Module 19](../part-6-deep-learning-and-modern-ai/19-markov-decision-processes-and-rl/README.md)
 
@@ -86,7 +86,7 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Causal mask** — Setting attention scores to $-\infty$ for positions $j > i$ so that each token attends only to itself and earlier tokens; the attention matrix becomes lower-triangular and one parallel pass yields $n$ next-token predictions (teacher forcing). → [Module 17](../part-6-deep-learning-and-modern-ai/17-mathematics-of-transformers/README.md)
 
-**Central limit theorem (CLT)** — For i.i.d. $X_i$ with mean $\mu$ and finite variance $\sigma^2$, $\sqrt n(\bar X_n - \mu)/\sigma \xrightarrow{d} \mathcal{N}(0, 1)$: averages are approximately normal whatever the summands' distribution. The Berry–Esseen bound says the error shrinks like the skewness over $\sqrt n$. Module 10 builds confidence intervals on it. → [Module 08](../part-3-probability/08-distributions-and-limit-theorems/README.md)
+**Central limit theorem (CLT)** — For i.i.d. $X_i$ with mean $\mu$ and finite variance $\sigma^2$, $\sqrt n(\bar X_n - \mu)/\sigma \xrightarrow{d} \mathcal{N}(0, 1)$: averages are approximately normal whatever the summands' distribution. The Berry–Esseen bound says the error in the CDF is at most $0.48\,\mathbb{E}\lvert X_i - \mu\rvert^3/(\sigma^3\sqrt n)$. Module 10 builds confidence intervals on it. → [Module 08](../part-3-probability/08-distributions-and-limit-theorems/README.md)
 
 **Chain rule** — $(f \circ g)'(x) = f'(g(x))\,g'(x)$; for compositions of vector maps the Jacobians multiply, $\mathbf{J}_{g\circ f} = \mathbf{J}_g\mathbf{J}_f$. It is the single rule behind backpropagation (Module 06). → [Module 04](../part-2-calculus-and-optimization/04-differential-calculus/README.md)
 
@@ -94,7 +94,7 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Change of variables** — If $Y = g(X)$ with $g$ monotone, $f_Y(y) = f_X(g^{-1}(y))\,\lvert (g^{-1})'(y)\rvert$; in several dimensions the derivative becomes $\lvert\det\mathbf{J}\rvert$. Normalising flows (Module 18) are built on it. → [Module 07](../part-3-probability/07-probability-foundations/README.md)
 
-**Chebyshev's inequality** — $P(\lvert X - \mu\rvert \ge k\sigma) \le 1/k^2$ for any distribution with finite variance. It proves the weak law of large numbers (Module 08) and is the loosest of the concentration bounds of Module 15. → [Module 07](../part-3-probability/07-probability-foundations/README.md)
+**Chebyshev's inequality** — $P(\lvert X - \mu\rvert \ge k\sigma) \le 1/k^2$ for any distribution with finite variance. It proves the weak law of large numbers (Module 08). For the mean of $n$ independent bounded variables and a fixed deviation, its bound shrinks only like $1/n$, Hoeffding's exponentially (Module 15). → [Module 07](../part-3-probability/07-probability-foundations/README.md)
 
 **Chi-square distribution** — The distribution of a sum of $k$ squared standard normals, $\chi^2_k = \mathrm{Gamma}(k/2, 1/2)$, with mean $k$ and variance $2k$. The squared Mahalanobis distance of a $d$-dimensional Gaussian vector is $\chi^2_d$ (Module 09). → [Module 08](../part-3-probability/08-distributions-and-limit-theorems/README.md)
 
@@ -128,7 +128,7 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Convolution** — A linear map whose matrix is Toeplitz: the same small kernel is applied at every position, so a layer has $m$ parameters instead of $n(n-m+1)$, and its backward pass is a convolution with the flipped kernel. → [Module 16](../part-6-deep-learning-and-modern-ai/16-neural-networks-from-scratch/README.md)
 
-**Coordinate descent** — Minimising over one coordinate at a time while holding the others fixed. For the lasso each update is a closed-form soft threshold, $\beta_j \leftarrow S_\lambda(\mathbf{x}_j^\top\mathbf{r}^{(j)})/\lVert\mathbf{x}_j\rVert^2$. → [Module 13](../part-5-learning-theory/13-linear-models-and-regularization/README.md)
+**Coordinate descent** — Minimising over one coordinate at a time while holding the others fixed. For the lasso each update is a closed-form soft threshold, $\beta_j \leftarrow S_\lambda(\mathbf{x}_j^\top\mathbf{r}^{(j)})/\lVert\mathbf{x}_j\rVert^2$, where $\mathbf{x}_j$ is here the $j$-th column of $\mathbf{X}$ and $\mathbf{r}^{(j)}$ the residual left by the other features. → [Module 13](../part-5-learning-theory/13-linear-models-and-regularization/README.md)
 
 **Copula** — A joint CDF on the unit square that couples arbitrary marginals, $F(x, y) = C(F_X(x), F_Y(y))$; it separates dependence from the marginal shapes. The Gaussian copula has zero tail dependence, which is why it understates joint extremes. → [Module 09](../part-3-probability/09-multivariate-probability/README.md)
 
@@ -144,7 +144,7 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Cross-entropy** — $H(p, q) = -\sum_x p(x)\log q(x) = H(p) + D_{\mathrm{KL}}(p \,\|\, q)$: the expected code length when data from $p$ are encoded with a model $q$. As a loss it is the negative log-likelihood of a categorical model (Module 11); its gradient with respect to the logits is $\mathbf{p} - \mathbf{y}$ (Modules 04 and 16). → [Module 14](../part-5-learning-theory/14-information-theory/README.md)
 
-**Cross-validation** — Estimating out-of-sample error by splitting the data into $k$ folds and averaging the loss of each fold's model, fitted on the other $k - 1$ folds. Leave-one-out has the shortcut $\frac1n\sum_i\big((y_i - \hat y_i)/(1 - h_{ii})\big)^2$ for any linear smoother; choosing hyper-parameters inside the loop requires nested cross-validation (Module 15). → [Module 13](../part-5-learning-theory/13-linear-models-and-regularization/README.md)
+**Cross-validation** — Estimating out-of-sample error by splitting the data into $k$ folds and averaging the loss of each fold's model, fitted on the other $k - 1$ folds. Leave-one-out has the shortcut $\frac1n\sum_i\big((y_i - \hat y_i)/(1 - h_{ii})\big)^2$ for OLS, ridge and smoothing splines; choosing hyper-parameters inside the loop requires nested cross-validation (Module 15). → [Module 13](../part-5-learning-theory/13-linear-models-and-regularization/README.md)
 
 **Curse of dimensionality** — In high dimension random vectors are nearly orthogonal, pairwise distances concentrate (the nearest point is almost as far as the farthest), and almost all of a cube's volume sits in its corners. It is why nearest-neighbour methods degrade, why attention scores are rescaled by $\sqrt{d_k}$ (Module 17), and why rejection sampling fails in high dimension (Module 18). → [Module 01](../part-1-linear-algebra/01-vectors-and-geometry/README.md)
 
@@ -152,7 +152,7 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Data-generating process** — The unknown mechanism that produces the observations; what "the population" means when there is no finite list of all possible images or sentences. Statistics asks which process produced the data you have. → [Module 10](../part-4-statistics/10-estimation-and-sampling/README.md)
 
-**Deadly triad** — Bootstrapping, function approximation and off-policy data: any two are safe, all three together can make value estimates diverge. Target networks, replay buffers and small learning rates are the engineering response in deep RL. → [Module 19](../part-6-deep-learning-and-modern-ai/19-markov-decision-processes-and-rl/README.md)
+**Deadly triad** — Bootstrapping, function approximation and off-policy data: with linear features any two are safe, all three together can make value estimates diverge. Target networks, replay buffers and small learning rates are the engineering response in deep RL. → [Module 19](../part-6-deep-learning-and-modern-ai/19-markov-decision-processes-and-rl/README.md)
 
 **Design matrix** — The $n \times d$ data matrix $\mathbf{X}$ with one row per sample and one column per feature; a layer computes $\mathbf{X}\mathbf{W} + \mathbf{b}$ and least squares solves $\mathbf{X}^\top\mathbf{X}\hat{\boldsymbol{\beta}} = \mathbf{X}^\top\mathbf{y}$. → [Module 01](../part-1-linear-algebra/01-vectors-and-geometry/README.md)
 
@@ -188,7 +188,7 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Early stopping** — Halting training when the validation loss stops improving. For least squares, $t$ steps of gradient descent act like ridge regression with $\lambda \approx 1/(\eta t)$, so the stopping time is a capacity control (Module 15). → [Module 05](../part-2-calculus-and-optimization/05-optimization/README.md)
 
-**Eckart–Young theorem** — The best rank-$k$ approximation of $\mathbf{A}$ in the Frobenius or spectral norm is the truncated SVD $\mathbf{A}_k = \mathbf{U}_k\boldsymbol{\Sigma}_k\mathbf{V}_k^\top$, with error $\sqrt{\sum_{i>k}\sigma_i^2}$. It underlies PCA and the low-rank view of LoRA (Module 17). → [Module 03](../part-1-linear-algebra/03-eigenvalues-svd-and-pca/README.md)
+**Eckart–Young theorem** — The best rank-$k$ approximation of $\mathbf{A}$ in the Frobenius or spectral norm is the truncated SVD $\mathbf{A}_k = \mathbf{U}_k\boldsymbol{\Sigma}_k\mathbf{V}_k^\top$, with error $\sqrt{\sum_{i>k}\sigma_i^2}$ in the Frobenius norm and $\sigma_{k+1}$ in the spectral norm. It underlies PCA and the low-rank view of LoRA (Module 17). → [Module 03](../part-1-linear-algebra/03-eigenvalues-svd-and-pca/README.md)
 
 **Effective degrees of freedom** — For a linear smoother $\hat{\mathbf{y}} = \mathbf{H}\mathbf{y}$, $\operatorname{tr}\mathbf{H}$; for ridge regression $\operatorname{df}(\lambda) = \sum_j d_j^2/(d_j^2 + \lambda)$, which falls from $p$ to 0 as $\lambda$ grows. → [Module 13](../part-5-learning-theory/13-linear-models-and-regularization/README.md)
 
@@ -232,7 +232,7 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Family-wise error rate (FWER)** — The probability of at least one false rejection among $m$ tests, $1 - (1 - \alpha)^m$ when they are independent; Bonferroni and Holm hold it below $\alpha$. → [Module 12](../part-4-statistics/12-hypothesis-testing-and-experiments/README.md)
 
-**FID (Fréchet inception distance)** — The Fréchet distance between Gaussians fitted to real and generated feature vectors, $\lVert\boldsymbol{\mu}_r - \boldsymbol{\mu}_g\rVert^2 + \operatorname{tr}\big(\boldsymbol{\Sigma}_r + \boldsymbol{\Sigma}_g - 2(\boldsymbol{\Sigma}_r\boldsymbol{\Sigma}_g)^{1/2}\big)$; it measures sample quality and diversity, not likelihood. → [Module 18](../part-6-deep-learning-and-modern-ai/18-sampling-mcmc-and-generative-models/README.md)
+**FID (Fréchet inception distance)** — The squared Fréchet (Wasserstein-2) distance between Gaussians fitted to real and generated feature vectors, $\lVert\boldsymbol{\mu}_r - \boldsymbol{\mu}_g\rVert^2 + \operatorname{tr}\big(\boldsymbol{\Sigma}_r + \boldsymbol{\Sigma}_g - 2(\boldsymbol{\Sigma}_r\boldsymbol{\Sigma}_g)^{1/2}\big)$; it measures sample quality and diversity, not likelihood. → [Module 18](../part-6-deep-learning-and-modern-ai/18-sampling-mcmc-and-generative-models/README.md)
 
 **Finite differences** — Numerical derivatives: forward $\frac{f(x+h) - f(x)}{h}$ with error $O(h)$ and central $\frac{f(x+h) - f(x-h)}{2h}$ with error $O(h^2)$. The best $h$ balances truncation against round-off, about $10^{-5}$ for central differences in double precision. → [Module 04](../part-2-calculus-and-optimization/04-differential-calculus/README.md)
 
@@ -252,7 +252,7 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Gauss–Markov theorem** — Under uncorrelated, equal-variance errors, OLS is the best linear unbiased estimator (BLUE): no other linear unbiased estimator has smaller variance. → [Module 13](../part-5-learning-theory/13-linear-models-and-regularization/README.md)
 
-**Gauss–Newton and Levenberg–Marquardt** — Second-order methods for least-squares losses that replace the Hessian by $\mathbf{J}^\top\mathbf{J}$ and solve $(\mathbf{J}^\top\mathbf{J} + \tau\mathbf{I})\,\mathbf{p} = -\mathbf{J}^\top\mathbf{r}$; the damping $\tau$ interpolates between Newton and gradient descent. → [Module 05](../part-2-calculus-and-optimization/05-optimization/README.md)
+**Gauss–Newton and Levenberg–Marquardt** — Second-order methods for least-squares losses that replace the Hessian by $\mathbf{J}^\top\mathbf{J}$ and solve $(\mathbf{J}^\top\mathbf{J} + \tau\mathbf{I})\,\mathbf{p} = -\mathbf{J}^\top\mathbf{r}$; the damping $\tau$ interpolates between Gauss–Newton and gradient descent. → [Module 05](../part-2-calculus-and-optimization/05-optimization/README.md)
 
 **Gaussian conditioning** — For a jointly Gaussian vector, the conditional of $\mathbf{x}_1$ given $\mathbf{x}_2$ is Gaussian with mean $\boldsymbol{\mu}_1 + \boldsymbol{\Sigma}_{12}\boldsymbol{\Sigma}_{22}^{-1}(\mathbf{x}_2 - \boldsymbol{\mu}_2)$ and covariance $\boldsymbol{\Sigma}_{11} - \boldsymbol{\Sigma}_{12}\boldsymbol{\Sigma}_{22}^{-1}\boldsymbol{\Sigma}_{21}$ (the Schur complement). The Kalman filter and Gaussian-process regression are two instances of this one formula. → [Module 09](../part-3-probability/09-multivariate-probability/README.md)
 
@@ -298,11 +298,11 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 ## I
 
-**i.i.d. (independent and identically distributed)** — The assumption that the observations are drawn independently from one fixed distribution. Likelihoods factorise under it, the CLT and Hoeffding's inequality need it, and every generalisation bound assumes it. → [Module 08](../part-3-probability/08-distributions-and-limit-theorems/README.md)
+**i.i.d. (independent and identically distributed)** — The assumption that the observations are drawn independently from one fixed distribution. Likelihoods factorise under it, the CLT is stated for it (Hoeffding's inequality, for bounded variables, needs only the independence), and every generalisation bound of Module 15 assumes it. → [Module 08](../part-3-probability/08-distributions-and-limit-theorems/README.md)
 
 **Implicit regularisation** — The preference an optimiser shows among the many interpolating solutions: gradient descent from zero on least squares stays in the row space of $\mathbf{X}$ and converges to the minimum-norm solution $\mathbf{X}^+\mathbf{y}$ without any explicit penalty. → [Module 15](../part-5-learning-theory/15-generalization-and-learning-theory/README.md)
 
-**Importance sampling** — Estimating $\mathbb{E}_p[f]$ with draws from a proposal $q$ by reweighting, $\mathbb{E}_p[f] = \mathbb{E}_q[f\,p/q]$; the self-normalised version $\sum\tilde w_if_i/\sum\tilde w_i$ works with unnormalised densities. A light-tailed proposal gives a few huge weights and a tiny effective sample size. Module 19 uses it for off-policy evaluation. → [Module 18](../part-6-deep-learning-and-modern-ai/18-sampling-mcmc-and-generative-models/README.md)
+**Importance sampling** — Estimating $\mathbb{E}_p[f]$ with draws from a proposal $q$ by reweighting, $\mathbb{E}_p[f] = \mathbb{E}_q[f\,p/q]$; the self-normalised version $\sum\tilde w_if_i/\sum\tilde w_i$ works with unnormalised densities. A proposal with lighter tails than the target can give a few huge weights and a tiny effective sample size. Module 19 uses it for off-policy evaluation. → [Module 18](../part-6-deep-learning-and-modern-ai/18-sampling-mcmc-and-generative-models/README.md)
 
 **Independence** — $P(A \cap B) = P(A)P(B)$, or for random variables $p(x, y) = p_X(x)p_Y(y)$: knowing one tells you nothing about the other. Not the same as mutual exclusivity, and strictly stronger than zero correlation (Module 09). → [Module 07](../part-3-probability/07-probability-foundations/README.md)
 
@@ -372,9 +372,9 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Least squares** — Choosing $\hat{\mathbf{x}}$ to minimise $\lVert\mathbf{A}\mathbf{x} - \mathbf{b}\rVert^2$ when $\mathbf{A}\mathbf{x} = \mathbf{b}$ has no exact solution; geometrically, projecting $\mathbf{b}$ onto the column space, algebraically the normal equations. Module 03 solves it via the SVD, Module 13 turns it into regression. → [Module 02](../part-1-linear-algebra/02-matrices-and-linear-maps/README.md)
 
-**Leverage** — $h_{ii}$, the $i$-th diagonal entry of the hat matrix: how strongly observation $i$ pulls its own fitted value. The average is $p/n$, and $h_{ii} > 2p/n$ flags an influential input; Cook's distance combines leverage with the residual. → [Module 13](../part-5-learning-theory/13-linear-models-and-regularization/README.md)
+**Leverage** — $h_{ii}$, the $i$-th diagonal entry of the hat matrix: how strongly observation $i$ pulls its own fitted value. The average is $p/n$, and $h_{ii} > 2p/n$ flags a potentially influential input; Cook's distance combines leverage with the residual. → [Module 13](../part-5-learning-theory/13-linear-models-and-regularization/README.md)
 
-**Likelihood** — $\mathcal{L}(\theta) = \prod_i p(x_i \mid \theta)$, the probability of the observed data as a function of the parameter; its logarithm $\ell(\theta)$ is a sum. It is not a probability distribution over $\theta$. → [Module 11](../part-4-statistics/11-likelihood-and-bayesian-inference/README.md)
+**Likelihood** — $L(\theta) = \prod_i p(x_i \mid \theta)$, the probability of the observed data as a function of the parameter; its logarithm $\ell(\theta)$ is a sum. It is not a probability distribution over $\theta$. → [Module 11](../part-4-statistics/11-likelihood-and-bayesian-inference/README.md)
 
 **Linear combination, span and independence** — $c_1\mathbf{v}_1 + \dots + c_k\mathbf{v}_k$ is a linear combination; the span is the set of all of them; the vectors are linearly independent when only the trivial combination gives $\mathbf{0}$. → [Module 01](../part-1-linear-algebra/01-vectors-and-geometry/README.md)
 
@@ -382,7 +382,7 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Log-derivative trick** — $\nabla_\theta\mathbb{E}_{p_\theta}[f] = \mathbb{E}_{p_\theta}[f\,\nabla_\theta\log p_\theta]$: a gradient of an expectation over a parameterised distribution becomes an expectation you can estimate by sampling. It yields REINFORCE and the score-function estimator (Module 18). → [Module 19](../part-6-deep-learning-and-modern-ai/19-markov-decision-processes-and-rl/README.md)
 
-**Logistic regression** — The GLM $p = \sigma(\boldsymbol{\beta}^\top\mathbf{x})$ for a binary target, fitted by maximising the Bernoulli log-likelihood; gradient $\mathbf{X}^\top(\mathbf{p} - \mathbf{y})$, Hessian $\mathbf{X}^\top\mathbf{W}\mathbf{X}$, and $e^{\beta_j}$ is an odds ratio. It is the zero-hidden-layer special case of Module 16 and a maximum-entropy model in Module 14. → [Module 13](../part-5-learning-theory/13-linear-models-and-regularization/README.md)
+**Logistic regression** — The GLM $p = \sigma(\boldsymbol{\beta}^\top\mathbf{x})$ for a binary target, fitted by minimising the Bernoulli negative log-likelihood; gradient $\mathbf{X}^\top(\mathbf{p} - \mathbf{y})$, Hessian $\mathbf{X}^\top\mathbf{W}\mathbf{X}$, and $e^{\beta_j}$ is an odds ratio. It is the zero-hidden-layer special case of Module 16 and a maximum-entropy model in Module 14. → [Module 13](../part-5-learning-theory/13-linear-models-and-regularization/README.md)
 
 **Logit** — The pre-softmax (or pre-sigmoid) score $z$ of a model; $\log\frac{p}{1-p}$ for a probability $p$. Loss gradients with respect to logits are especially simple: $\sigma(z) - y$ and $\mathbf{p} - \mathbf{y}$. → [Module 04](../part-2-calculus-and-optimization/04-differential-calculus/README.md)
 
@@ -400,7 +400,7 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Mann–Whitney U test** — A rank-based two-sample test: $U$ counts the pairs $(a_i, b_j)$ with $a_i > b_j$ and is compared with its null mean $n_1n_2/2$. It needs no normality and resists outliers. → [Module 12](../part-4-statistics/12-hypothesis-testing-and-experiments/README.md)
 
-**MAP (maximum a posteriori) estimation** — $\hat\theta_{\mathrm{MAP}} = \arg\max[\ell(\theta) + \log p(\theta)]$, the mode of the posterior. A Gaussian prior makes it ridge regression with $\lambda = \sigma^2/\tau^2$, a Laplace prior makes it the lasso; weight decay is MAP in disguise. → [Module 11](../part-4-statistics/11-likelihood-and-bayesian-inference/README.md)
+**MAP (maximum a posteriori) estimation** — $\hat\theta_{\mathrm{MAP}} = \arg\max[\ell(\theta) + \log p(\theta)]$, the mode of the posterior. In linear regression with Gaussian noise, a Gaussian prior makes it ridge regression with $\lambda = \sigma^2/\tau^2$, a Laplace prior makes it the lasso; weight decay is MAP in disguise. → [Module 11](../part-4-statistics/11-likelihood-and-bayesian-inference/README.md)
 
 **Margin** — For a labelled point, $y\,(\mathbf{w}\cdot\mathbf{x} + b)/\lVert\mathbf{w}\rVert$: the signed distance to the decision hyperplane, positive when correctly classified. Margin bounds (Module 15) make generalisation depend on $(r/\rho)^2$ rather than on the dimension. → [Module 01](../part-1-linear-algebra/01-vectors-and-geometry/README.md)
 
@@ -412,7 +412,7 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Matrix multiplication** — $(\mathbf{A}\mathbf{B})_{ij} = \sum_k A_{ik}B_{kj}$, defined when the inner dimensions agree, and equal to composing the two linear maps; not commutative, $O(mpn)$ for an $(m \times p)(p \times n)$ product. → [Module 02](../part-1-linear-algebra/02-matrices-and-linear-maps/README.md)
 
-**Maximum-entropy principle** — Among all distributions satisfying known constraints $\mathbb{E}[f_k] = c_k$, choose the one with the largest entropy; the Lagrangian solution is the exponential family $p(x) \propto \exp(-\sum_k\lambda_kf_k(x))$ (Gaussian for fixed mean and variance, softmax for a fixed expected score). → [Module 14](../part-5-learning-theory/14-information-theory/README.md)
+**Maximum-entropy principle** — Among all distributions satisfying known constraints $\mathbb{E}[f_k] = c_k$, choose the one with the largest entropy; the Lagrangian solution is the exponential family $p(x) \propto \exp(\sum_k\lambda_kf_k(x))$ (Gaussian for fixed mean and variance, softmax for a fixed expected score). → [Module 14](../part-5-learning-theory/14-information-theory/README.md)
 
 **MCMC (Markov chain Monte Carlo)** — Sampling from a target by running a Markov chain whose stationary distribution is the target and averaging along the trajectory; Metropolis–Hastings, Gibbs, Langevin and HMC are the instances in the course. → [Module 18](../part-6-deep-learning-and-modern-ai/18-sampling-mcmc-and-generative-models/README.md)
 
@@ -450,7 +450,7 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Negative Binomial distribution** — The number of failures before the $r$-th success, $P(X = k) = \binom{k+r-1}{k}p^r(1-p)^k$; its variance exceeds its mean, which makes it the standard model for over-dispersed counts that the Poisson underfits. → [Module 08](../part-3-probability/08-distributions-and-limit-theorems/README.md)
 
-**Newton's method** — $\boldsymbol{\theta}_{k+1} = \boldsymbol{\theta}_k - \mathbf{H}^{-1}\nabla L$, the minimiser of the local quadratic Taylor model. It converges quadratically near a minimum but costs $O(d^3)$ per step; L-BFGS and Gauss–Newton are the work-arounds, IRLS (Module 13) its GLM form. → [Module 05](../part-2-calculus-and-optimization/05-optimization/README.md)
+**Newton's method** — $\boldsymbol{\theta}_{k+1} = \boldsymbol{\theta}_k - \mathbf{H}^{-1}\nabla L$, the minimiser of the local quadratic Taylor model. It converges quadratically near a minimum with a positive-definite Hessian but costs $O(d^3)$ per step; L-BFGS and Gauss–Newton are the work-arounds, IRLS (Module 13) its GLM form. → [Module 05](../part-2-calculus-and-optimization/05-optimization/README.md)
 
 **No-free-lunch theorem** — Averaged uniformly over all possible target functions, every learning algorithm has the same expected error on unseen inputs. Learning therefore requires an inductive bias that matches the problem. → [Module 15](../part-5-learning-theory/15-generalization-and-learning-theory/README.md)
 
@@ -464,7 +464,7 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Null hypothesis and alternative** — $H_0$ is the default claim a test tries to reject (no effect, equal means); $H_1$ is what you conclude when the data are too surprising under $H_0$. → [Module 12](../part-4-statistics/12-hypothesis-testing-and-experiments/README.md)
 
-**Null space** — $\mathcal{N}(\mathbf{A}) = \{\mathbf{x} : \mathbf{A}\mathbf{x} = \mathbf{0}\}$, the inputs the map destroys. A non-trivial null space means a system has infinitely many solutions and a regression has non-identifiable coefficients. → [Module 02](../part-1-linear-algebra/02-matrices-and-linear-maps/README.md)
+**Null space** — $\mathcal{N}(\mathbf{A}) = \{\mathbf{x} : \mathbf{A}\mathbf{x} = \mathbf{0}\}$, the inputs the map destroys. A non-trivial null space means a solvable system has infinitely many solutions and a regression has non-identifiable coefficients. → [Module 02](../part-1-linear-algebra/02-matrices-and-linear-maps/README.md)
 
 ## O
 
@@ -496,7 +496,7 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Peeking (optional stopping)** — Checking a running experiment repeatedly and stopping when it looks significant; with $K = 10$ equally spaced looks at nominal $\alpha = 0.05$ the false-positive rate is about $0.19$. Group-sequential boundaries (Pocock) or Bayesian analyses are the principled alternatives. → [Module 12](../part-4-statistics/12-hypothesis-testing-and-experiments/README.md)
 
-**Permutation equivariance** — Attention applied to permuted rows gives permuted outputs, $\operatorname{Attn}(\boldsymbol{\Pi}\mathbf{Q}, \boldsymbol{\Pi}\mathbf{K}, \boldsymbol{\Pi}\mathbf{V}) = \boldsymbol{\Pi}\operatorname{Attn}(\mathbf{Q}, \mathbf{K}, \mathbf{V})$; a transformer therefore knows nothing about order unless positional information is injected. → [Module 17](../part-6-deep-learning-and-modern-ai/17-mathematics-of-transformers/README.md)
+**Permutation equivariance** — Attention applied to permuted rows gives permuted outputs, $\operatorname{Attn}(\boldsymbol{\Pi}\mathbf{Q}, \boldsymbol{\Pi}\mathbf{K}, \boldsymbol{\Pi}\mathbf{V}) = \boldsymbol{\Pi}\operatorname{Attn}(\mathbf{Q}, \mathbf{K}, \mathbf{V})$; a transformer without a causal mask therefore knows nothing about order unless positional information is injected. → [Module 17](../part-6-deep-learning-and-modern-ai/17-mathematics-of-transformers/README.md)
 
 **Permutation test** — A test that builds the null distribution by shuffling the group labels and recomputing the statistic, $\hat p = (1 + \#\{T^{(b)} \ge t_{\mathrm{obs}}\})/(B + 1)$; exact when all splits are enumerated and valid for any statistic. → [Module 12](../part-4-statistics/12-hypothesis-testing-and-experiments/README.md)
 
@@ -508,7 +508,7 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Policy** — $\pi(a \mid s)$, the agent's rule for choosing actions, deterministic or stochastic. Policy improvement makes it greedy with respect to $Q^\pi$; policy gradient methods parameterise it directly. → [Module 19](../part-6-deep-learning-and-modern-ai/19-markov-decision-processes-and-rl/README.md)
 
-**Policy gradient theorem and REINFORCE** — $\nabla_\theta J = \mathbb{E}\big[\sum_t\nabla_\theta\log\pi_\theta(a_t \mid s_t)\,(G_t - b(s_t))\big]$ for any baseline $b$, obtained from the log-derivative trick; REINFORCE is its Monte Carlo estimate, and a state-dependent baseline reduces variance without adding bias. → [Module 19](../part-6-deep-learning-and-modern-ai/19-markov-decision-processes-and-rl/README.md)
+**Policy gradient theorem and REINFORCE** — $\nabla_\theta J = \mathbb{E}\big[\sum_t\gamma^t\,\nabla_\theta\log\pi_\theta(a_t \mid s_t)\,(G_t - b(s_t))\big]$ for any baseline $b$, obtained from the log-derivative trick; REINFORCE is its Monte Carlo estimate, and a state-dependent baseline reduces variance without adding bias. → [Module 19](../part-6-deep-learning-and-modern-ai/19-markov-decision-processes-and-rl/README.md)
 
 **Policy iteration and value iteration** — Dynamic programming for a known MDP: policy iteration alternates exact policy evaluation with greedy improvement; value iteration applies the Bellman optimality operator repeatedly, $V_{k+1}(s) = \max_a[R(s,a) + \gamma\sum_{s'}P(s' \mid s,a)V_k(s')]$, converging geometrically at rate $\gamma$. → [Module 19](../part-6-deep-learning-and-modern-ai/19-markov-decision-processes-and-rl/README.md)
 
@@ -518,13 +518,13 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Posterior** — $p(\theta \mid \mathcal{D}) = p(\mathcal{D} \mid \theta)\,p(\theta)/p(\mathcal{D})$, the distribution over parameters after seeing the data; the object Bayesian inference computes and MCMC (Module 18) samples from. → [Module 11](../part-4-statistics/11-likelihood-and-bayesian-inference/README.md)
 
-**Posterior predictive distribution** — $p(x_{\mathrm{new}} \mid \mathcal{D}) = \int p(x_{\mathrm{new}} \mid \theta)\,p(\theta \mid \mathcal{D})\,d\theta$, which averages predictions over parameter uncertainty and is therefore wider than any plug-in prediction. → [Module 11](../part-4-statistics/11-likelihood-and-bayesian-inference/README.md)
+**Posterior predictive distribution** — $p(x_{\mathrm{new}} \mid \mathcal{D}) = \int p(x_{\mathrm{new}} \mid \theta)\,p(\theta \mid \mathcal{D})\,d\theta$, which averages predictions over parameter uncertainty and is therefore usually wider than a plug-in prediction. → [Module 11](../part-4-statistics/11-likelihood-and-bayesian-inference/README.md)
 
 **Power** — $1 - \beta$, the probability of rejecting $H_0$ when the alternative is true; for a two-sample z-test $1 - \beta \approx \Phi\big(\delta/(\sigma\sqrt{2/n}) - z_{1-\alpha/2}\big)$. Sample-size planning solves this for $n$. → [Module 12](../part-4-statistics/12-hypothesis-testing-and-experiments/README.md)
 
 **Power iteration** — $\mathbf{x}_{k+1} = \mathbf{A}\mathbf{x}_k/\lVert\mathbf{A}\mathbf{x}_k\rVert$ converges to the dominant eigenvector at rate $\lvert\lambda_2/\lambda_1\rvert^k$; PageRank is its best-known use. → [Module 03](../part-1-linear-algebra/03-eigenvalues-svd-and-pca/README.md)
 
-**PPO (proximal policy optimisation)** — A policy-gradient method that limits each update through the clipped objective $\min\big(\rho\hat A, \operatorname{clip}(\rho, 1 - \epsilon, 1 + \epsilon)\hat A\big)$ with $\rho = \pi_\theta/\pi_{\mathrm{old}}$, so the new policy cannot move far from the one that collected the data. → [Module 19](../part-6-deep-learning-and-modern-ai/19-markov-decision-processes-and-rl/README.md)
+**PPO (proximal policy optimisation)** — A policy-gradient method that discourages large updates through the clipped objective $\min\big(\rho\hat A, \operatorname{clip}(\rho, 1 - \epsilon, 1 + \epsilon)\hat A\big)$ with $\rho = \pi_\theta/\pi_{\mathrm{old}}$; the clip removes the incentive to move the new policy far from the one that collected the data. → [Module 19](../part-6-deep-learning-and-modern-ai/19-markov-decision-processes-and-rl/README.md)
 
 **Prior** — $p(\theta)$, the distribution over parameters before the data; conjugate priors give closed-form posteriors, and a Gaussian or Laplace prior is a ridge or lasso penalty once you take logs. → [Module 11](../part-4-statistics/11-likelihood-and-bayesian-inference/README.md)
 
@@ -544,7 +544,7 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 ## R
 
-**Rademacher complexity** — A data-dependent capacity measure: how well the class can correlate with random $\pm 1$ labels on the sample. The bound $R(h) \le \hat R_S(h) + 2\mathfrak{R}_n(\mathcal{H}) + \sqrt{\ln(1/\delta)/(2n)}$ gives $\mathfrak{R}_n \le rB/\sqrt n$ for norm-bounded linear classifiers. → [Module 15](../part-5-learning-theory/15-generalization-and-learning-theory/README.md)
+**Rademacher complexity** — A data-dependent capacity measure: how well the class can correlate with random $\pm 1$ labels on the sample. For classifiers with values $\pm 1$, $R(h) \le \hat R_S(h) + \mathfrak{R}_n(\mathcal{H}) + \sqrt{\ln(1/\delta)/(2n)}$ with probability at least $1 - \delta$, for all $h$ in the class at once; norm-bounded linear scores have $\mathfrak{R}_n \le rB/\sqrt n$. → [Module 15](../part-5-learning-theory/15-generalization-and-learning-theory/README.md)
 
 **Random variable** — A function from the sample space to the real numbers, so that events become statements like $X \le x$; discrete ones have a PMF, continuous ones a PDF. → [Module 07](../part-3-probability/07-probability-foundations/README.md)
 
@@ -558,7 +558,7 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Rejection sampling** — Draw $x \sim q$ and accept it with probability $\tilde p(x)/(Mq(x))$ for an envelope constant $M \ge \sup\tilde p/q$; the acceptance rate is $Z/M$ and collapses exponentially with dimension. → [Module 18](../part-6-deep-learning-and-modern-ai/18-sampling-mcmc-and-generative-models/README.md)
 
-**Reparameterisation trick** — Writing a sample as a deterministic function of the parameters and of parameter-free noise, $\mathbf{x} = \boldsymbol{\mu} + \boldsymbol{\sigma}\odot\mathbf{z}$ with $\mathbf{z} \sim \mathcal{N}(\mathbf{0}, \mathbf{I})$, so that gradients flow through the sampler. The resulting pathwise gradient has lower variance than the score-function estimator; it trains the VAE. → [Module 18](../part-6-deep-learning-and-modern-ai/18-sampling-mcmc-and-generative-models/README.md)
+**Reparameterisation trick** — Writing a sample as a deterministic function of the parameters and of parameter-free noise, $\mathbf{x} = \boldsymbol{\mu} + \boldsymbol{\sigma}\odot\mathbf{z}$ with $\mathbf{z} \sim \mathcal{N}(\mathbf{0}, \mathbf{I})$, so that gradients flow through the sampler. The resulting pathwise gradient usually has lower variance than the score-function estimator; it trains the VAE. → [Module 18](../part-6-deep-learning-and-modern-ai/18-sampling-mcmc-and-generative-models/README.md)
 
 **Residual connection** — $\mathbf{A}_l = \mathbf{A}_{l-1} + F(\mathbf{A}_{l-1})$, whose Jacobian $\mathbf{I} + \mathbf{J}_l$ keeps an identity path through the product of layer Jacobians and so prevents vanishing gradients. In a transformer the rows carried along this path form the residual stream (Module 17). → [Module 16](../part-6-deep-learning-and-modern-ai/16-neural-networks-from-scratch/README.md)
 
@@ -584,7 +584,7 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Sample variance** — $s^2 = \frac{1}{n-1}\sum(x_i - \bar x)^2$; the divisor $n - 1$ makes it unbiased because the deviations from $\bar x$ are slightly smaller than those from $\mu$, $\mathbb{E}\sum(X_i - \bar X)^2 = (n-1)\sigma^2$. → [Module 10](../part-4-statistics/10-estimation-and-sampling/README.md)
 
-**Sampling distribution** — The distribution a statistic would have over repeated samples from the same process; its standard deviation is the standard error. The CLT gives its shape for means, the bootstrap approximates it for anything. → [Module 10](../part-4-statistics/10-estimation-and-sampling/README.md)
+**Sampling distribution** — The distribution a statistic would have over repeated samples from the same process; its standard deviation is the standard error. The CLT gives its shape for means, the bootstrap approximates it for most other statistics, though not for a maximum. → [Module 10](../part-4-statistics/10-estimation-and-sampling/README.md)
 
 **SARSA** — On-policy TD control that updates $Q(s, a)$ toward $r + \gamma Q(s', a')$ using the action $a'$ actually taken next; it learns the value of the exploratory policy it follows. → [Module 19](../part-6-deep-learning-and-modern-ai/19-markov-decision-processes-and-rl/README.md)
 
@@ -600,7 +600,7 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Sensitivity, specificity, PPV and NPV** — Sensitivity is $P(\text{positive} \mid \text{disease})$, specificity $P(\text{negative} \mid \text{healthy})$; the positive and negative predictive values invert them with Bayes' theorem and depend on prevalence: $\mathrm{PPV} = \frac{\mathrm{se}\cdot\pi}{\mathrm{se}\cdot\pi + (1 - \mathrm{sp})(1 - \pi)}$. → [Module 07](../part-3-probability/07-probability-foundations/README.md)
 
-**SGD (stochastic gradient descent)** — Gradient descent on a mini-batch estimate of the gradient, which is unbiased with covariance about $\boldsymbol{\Sigma}/b$ for batch size $b$; the noise leaves the iterates in a ball around the minimum whose size scales with $\eta$, which decaying schedules shrink. → [Module 05](../part-2-calculus-and-optimization/05-optimization/README.md)
+**SGD (stochastic gradient descent)** — Gradient descent on a mini-batch estimate of the gradient, which is unbiased with covariance about $\boldsymbol{\Sigma}/b$ for batch size $b$; the noise leaves the iterates in a ball around the minimum whose squared radius scales with $\eta$, which decaying schedules shrink. → [Module 05](../part-2-calculus-and-optimization/05-optimization/README.md)
 
 **Shattering** — A hypothesis class shatters a set of $n$ points when it realises all $2^n$ labellings of them; the VC dimension is the largest such $n$. → [Module 15](../part-5-learning-theory/15-generalization-and-learning-theory/README.md)
 
@@ -664,7 +664,7 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Value functions** — $V^\pi(s) = \mathbb{E}_\pi[G_t \mid s_t = s]$ and $Q^\pi(s, a) = \mathbb{E}_\pi[G_t \mid s_t = s, a_t = a]$, the expected return from a state (or state–action pair) under policy $\pi$; $V^*$ and $Q^*$ are their optima and $\pi^* = \arg\max_aQ^*$. → [Module 19](../part-6-deep-learning-and-modern-ai/19-markov-decision-processes-and-rl/README.md)
 
-**Vanishing and exploding gradients** — Gradients that shrink or grow geometrically with depth because the backward pass multiplies Jacobians, $\lVert\mathbf{G}_l\rVert \lesssim \lVert\mathbf{G}_L\rVert\prod_m\lVert\mathbf{W}_m\rVert_2\max\lvert\phi'\rvert$ (at most $4^{-L}$ for sigmoids). ReLU, careful initialisation, normalisation layers, residual connections and clipping each attack the product. → [Module 16](../part-6-deep-learning-and-modern-ai/16-neural-networks-from-scratch/README.md)
+**Vanishing and exploding gradients** — Gradients that shrink or grow geometrically with depth because the backward pass multiplies Jacobians, $\lVert\mathbf{G}_l\rVert \lesssim \lVert\mathbf{G}_L\rVert\prod_m\lVert\mathbf{W}_m\rVert_2\max\lvert\phi'\rvert$ (for sigmoids with every $\lVert\mathbf{W}_m\rVert_2 \le 1$ the product is at most $4^{-(L-l)}$). ReLU, careful initialisation, normalisation layers, residual connections and clipping each attack the product. → [Module 16](../part-6-deep-learning-and-modern-ai/16-neural-networks-from-scratch/README.md)
 
 **Variance** — $\operatorname{Var}(X) = \mathbb{E}[(X - \mu)^2] = \mathbb{E}[X^2] - \mu^2$, with $\operatorname{Var}(aX + b) = a^2\operatorname{Var}(X)$ and $\operatorname{Var}(X + Y) = \operatorname{Var}X + \operatorname{Var}Y + 2\operatorname{Cov}(X, Y)$; the standard deviation is its square root, in the units of $X$. → [Module 07](../part-3-probability/07-probability-foundations/README.md)
 
@@ -674,21 +674,21 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Variational inference** — Approximating an intractable posterior $p(\mathbf{z} \mid \mathbf{x})$ by the member of a tractable family $q$ that maximises the ELBO, which is the same as minimising $\operatorname{KL}(q \,\|\, p(\mathbf{z} \mid \mathbf{x}))$; optimisation replaces sampling. → [Module 18](../part-6-deep-learning-and-modern-ai/18-sampling-mcmc-and-generative-models/README.md)
 
-**VC dimension** — The largest number of points a hypothesis class can shatter: 1 for thresholds, 2 for intervals, 4 for axis-aligned rectangles, $d + 1$ for affine classifiers in $\mathbb{R}^d$, infinite for $\operatorname{sign}\sin(\omega x)$. Finite VC dimension is equivalent to PAC learnability, and the VC bound reads $R(h) \le \hat R_S(h) + \sqrt{2d\ln(en/d)/n} + \sqrt{\ln(1/\delta)/(2n)}$. → [Module 15](../part-5-learning-theory/15-generalization-and-learning-theory/README.md)
+**VC dimension** — The largest number of points a hypothesis class can shatter: 1 for thresholds, 2 for intervals, 4 for axis-aligned rectangles, $d + 1$ for affine classifiers in $\mathbb{R}^d$, infinite for $\operatorname{sign}\sin(\omega x)$. Finite VC dimension is equivalent to PAC learnability, and the VC bound reads $R(h) \le \hat R_S(h) + \sqrt{2d\ln(en/d)/n} + \sqrt{\ln(1/\delta)/(2n)}$ with probability at least $1 - \delta$, for all $h$ in the class at once. → [Module 15](../part-5-learning-theory/15-generalization-and-learning-theory/README.md)
 
-**Vector** — An ordered list of numbers read as an arrow, a point or a data record in $\mathbb{R}^d$, combined by addition and scaling. Bold lower-case in this course; rows of the design matrix and embeddings are vectors. → [Module 01](../part-1-linear-algebra/01-vectors-and-geometry/README.md)
+**Vector** — An ordered list of numbers read as an arrow, a point or a data record in $\mathbb{R}^d$, combined by addition and scaling. Bold lower-case in this glossary; rows of the design matrix and embeddings are vectors. → [Module 01](../part-1-linear-algebra/01-vectors-and-geometry/README.md)
 
 **Vector–Jacobian product (VJP)** — $\mathbf{J}^\top\mathbf{g}$, what one reverse-mode step computes for each primitive without ever forming $\mathbf{J}$: for $\mathbf{Y} = \mathbf{A}\mathbf{B}$, $\bar{\mathbf{A}} = \mathbf{G}\mathbf{B}^\top$ and $\bar{\mathbf{B}} = \mathbf{A}^\top\mathbf{G}$; for element-wise $f$, $\bar{\mathbf{X}} = \mathbf{G}\odot f'(\mathbf{X})$; a forward broadcast becomes a backward sum. → [Module 06](../part-2-calculus-and-optimization/06-autodiff-and-backpropagation/README.md)
 
 ## W
 
-**Wald and Wilson intervals** — Confidence intervals for a proportion: Wald, $\hat p \pm z\sqrt{\hat p(1 - \hat p)/n}$, under-covers for small $n$ or $p$ near 0 or 1; Wilson, which inverts the score test, keeps its nominal coverage and should be the default. → [Module 10](../part-4-statistics/10-estimation-and-sampling/README.md)
+**Wald and Wilson intervals** — Confidence intervals for a proportion: Wald, $\hat p \pm z\sqrt{\hat p(1 - \hat p)/n}$, under-covers for small $n$ or $p$ near 0 or 1; Wilson, which inverts the score test, stays much closer to its nominal coverage and should be the default. → [Module 10](../part-4-statistics/10-estimation-and-sampling/README.md)
 
-**Weight decay** — Adding $\lambda\boldsymbol{\theta}$ to the gradient (equivalent to an $L_2$ penalty under SGD) or subtracting $\eta\lambda\boldsymbol{\theta}$ directly from the parameters (decoupled, AdamW); the MAP view is a Gaussian prior with variance $1/\lambda$. → [Module 05](../part-2-calculus-and-optimization/05-optimization/README.md)
+**Weight decay** — Adding $\lambda\boldsymbol{\theta}$ to the gradient (equivalent to an $L_2$ penalty under SGD) or subtracting $\eta\lambda\boldsymbol{\theta}$ directly from the parameters (decoupled, AdamW); the MAP view of the $L_2$ penalty is a Gaussian prior with variance $1/\lambda$ for a summed negative log-likelihood and $1/(n\lambda)$ for its mean over the $n$ training examples. → [Module 05](../part-2-calculus-and-optimization/05-optimization/README.md)
 
 **Whitening** — Transforming a random vector to unit covariance, $\mathbf{Z} = \boldsymbol{\Sigma}^{-1/2}(\mathbf{X} - \boldsymbol{\mu})$; the correlation matrix $\mathbf{R} = \mathbf{D}^{-1/2}\boldsymbol{\Sigma}\mathbf{D}^{-1/2}$ is the partial step that only rescales. → [Module 09](../part-3-probability/09-multivariate-probability/README.md)
 
-**Winner's curse** — Selecting the best of $m$ noisy scores inflates the winner: the expected maximum of $m$ standard normals is about $1.16$ for $m = 5$ and $2.25$ for $m = 50$, in units of the score's standard error. It is why the validation score of the chosen model is optimistic (Module 15) and why the best of several seeds overstates a model (Module 10). → [Module 12](../part-4-statistics/12-hypothesis-testing-and-experiments/README.md)
+**Winner's curse** — Selecting the best of $m$ noisy scores inflates the winner: the expected maximum of $m$ independent standard normals is about $1.16$ for $m = 5$ and $2.25$ for $m = 50$, in units of the score's standard error. It is why the validation score of the chosen model is optimistic (Module 15) and why the best of several seeds overstates a model (Module 10). → [Module 12](../part-4-statistics/12-hypothesis-testing-and-experiments/README.md)
 
 ## Z
 
