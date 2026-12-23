@@ -566,8 +566,8 @@ Gibbs never rejects, yet 5,000 sweeps are worth only about 500 independent draws
 samples share 81% of their variance ($\rho^2$). Rotating to the principal axes would make the coordinates
 independent and the sampler exact in one sweep — correlation, not acceptance, is the enemy. The Langevin
 particles, started from a wide cloud, settle onto both modes with the right weights after a few hundred
-gradient-plus-noise steps, and the finite-difference check confirms the score formula. This update rule,
-with a *learned* score and a slowly changing target, is the diffusion sampler of Section 10.
+gradient-plus-noise steps, and the finite-difference check confirms the score formula. An update of
+the same form, with a *learned* score and a slowly changing target, is the diffusion sampler of Section 10.
 
 **Try it yourself:** set `eps = 0.5` in the Langevin loop — the particles still find both modes, but the
 histogram is too wide (the discretisation bias grows with $\epsilon$); a Metropolis correction (MALA) would
@@ -991,7 +991,7 @@ nb.md(r"""
 - Gibbs updates exact conditionals (acceptance 1) but crawls along correlated ridges ($\rho_k = \rho^{2k}$); Langevin dynamics is gradient ascent on $\log p$ plus noise of variance $\epsilon$ and needs only the score.
 - The ELBO is a lower bound on $\log p(x)$ whose gap is $\text{KL}(q \,\|\, p(z \mid x))$ — mode-seeking; the pathwise gradient has far lower variance than the score-function gradient.
 - A VAE minimises reconstruction $+ \frac12\sum(\mu^2 + \sigma^2 - 1 - \log\sigma^2)$ through one reparameterised sample; the linear case is probabilistic PCA.
-- Diffusion: $q(x_t \mid x_0) = \mathcal{N}(\sqrt{\bar\alpha_t}x_0, (1 - \bar\alpha_t)I)$, train on $\|\varepsilon - \varepsilon_\theta(x_t, t)\|^2$, sample by iterated denoising; the noise predictor is the score and each reverse step is a Langevin step.
+- Diffusion: $q(x_t \mid x_0) = \mathcal{N}(\sqrt{\bar\alpha_t}x_0, (1 - \bar\alpha_t)I)$, train on $\|\varepsilon - \varepsilon_\theta(x_t, t)\|^2$, sample by iterated denoising; the noise predictor is the rescaled score and each reverse step has the form of a Langevin step.
 - FID is the Wasserstein-2 distance between Gaussian fits in feature space; it is biased at small $n$ and blind to anything beyond means and covariances.
 
 **Next:** open `exercises.ipynb` and work through the self-checked problems; the solutions notebook has reference implementations.
@@ -1799,8 +1799,9 @@ in log space (subtract the maximum before exponentiating) avoids underflow far f
 dynamics with this score needs no normalising constant and no accept/reject step; after 600 steps of size
 $\epsilon = 0.05$ the particle cloud carries about 70% of its mass in the right-hand mode, as the mixture weights
 say, with a small bias from the finite step size. The step `0.5 * eps * score` — not `eps * score` — is the
-one that makes $\sqrt\epsilon$ the right noise scale; the diffusion sampler of the lesson is this update with
-a learned score and a slowly changing target.
+one that makes $\sqrt\epsilon$ the right noise scale; the diffusion sampler of the lesson has the same
+form with a learned score and a slowly changing target, but pushes about twice as hard as a Langevin
+step of size $\beta_t$: the extra half carries the particles on to the next noise level.
 """,
 )
 
