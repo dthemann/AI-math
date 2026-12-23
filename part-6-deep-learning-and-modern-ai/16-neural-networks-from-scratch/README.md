@@ -364,7 +364,7 @@ which is the formula above; $\partial \mathcal{L}/\partial \gamma$ and $\partial
 
 **Why it helps.** The original paper attributed the benefit to reducing "internal covariate shift". Santurkar et al. (2018) showed experimentally that the shift is not actually reduced much and that the mechanism is *smoother optimisation*: batch norm makes the loss less sensitive to the learning rate and the Jacobians better conditioned (the gradient with respect to $Z$ is at most $\lvert\gamma\rvert / \sigma$ times the incoming one, by the projection above, so a layer whose pre-activations have grown large automatically gets a smaller effective gradient), which allows learning rates 10 times larger and makes initialisation nearly irrelevant.
 
-**Layer norm** (Ba, Kiros and Hinton, 2016) normalises *across the features of one example* instead of across the batch: $\mu_i = \frac{1}{h}\sum_j Z_{ij}$, $\sigma_i^2 = \frac{1}{h}\sum_j (Z_{ij} - \mu_i)^2$, same $\gamma, \beta$. There are no batch statistics, so training and inference are identical and batch size 1 works. Nearly every transformer uses it or RMSNorm, its variant without the mean subtraction, and Module 17 treats the geometry of layer norm (a projection onto the hyperplane $\sum_j z_j = 0$ followed by scaling to a sphere).
+**Layer norm** (Ba, Kiros and Hinton, 2016) normalises *across the features of one example* instead of across the batch: $\mu_i = \frac{1}{h}\sum_j Z_{ij}$, $\sigma_i^2 = \frac{1}{h}\sum_j (Z_{ij} - \mu_i)^2$, same $\gamma, \beta$. There are no batch statistics, so training and inference are identical and batch size 1 works. Nearly every transformer uses it or RMSNorm, its variant without the mean subtraction, and Module 17 shows what layer norm removes, the overall offset and the overall scale (a projection onto the hyperplane $\sum_j z_j = 0$ followed by scaling to a sphere).
 
 **When batch norm hurts.** Small batches (statistics from 2 or 4 examples are too noisy; the running averages drift), recurrent networks (a different statistic per time step, or statistics that leak across steps), and any setting where examples in a batch are not exchangeable — contrastive learning with positive pairs in the same batch, or federated training on non-i.i.d. shards. Group norm and layer norm are the alternatives.
 
@@ -528,7 +528,7 @@ The repaired pipeline shuffles every epoch, re-estimates the running statistics 
 | Dropout (inverted) | `nn.Dropout`, attention dropout, stochastic depth | Multiplicative noise ≈ ensemble of thinned networks |
 | Convolution = Toeplitz `Dense` | `nn.Conv2d`, receptive fields, weight-sharing gradients | 10⁵ times fewer parameters via sparsity and sharing |
 | Recurrence = tied-weight depth | `nn.LSTM`, BPTT, truncated BPTT | Same-matrix products explode or vanish geometrically, at the rate set by the spectral radius |
-| Embedding = one-hot × matrix | `nn.Embedding`; sparse gradients in pure lookup tables; 31 percent of GPT-2's parameters | Lookup is a linear layer in disguise |
+| Embedding = one-hot × matrix | `nn.Embedding`; sparse gradients in pure lookup tables; 31 percent of GPT-2 small's parameters | Lookup is a linear layer in disguise |
 
 ## Cheat sheet
 

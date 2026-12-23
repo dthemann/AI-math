@@ -984,9 +984,9 @@ check_hash('hidden: largest next-token probability (3 decimals)', p_max, 'HASH1'
 """.replace("HASH1", h1),
     explanation_md=r"""
 A one-hot row $e_t^\top$ times $E$ picks out row $t$, so `np.eye(V)[tokens] @ E` equals
-`E[tokens]` — but writing it as a product makes the gradient obvious: $\partial L/\partial E =
-\text{one\_hot}^\top\,\partial L/\partial X$, non-zero only in the rows that occurred. Tied
-logits are the dot products of $h$ with every embedding row, $z = Eh$, giving $(1.05, 0.45,
+`E[tokens]` — but writing it as a product makes the gradient through the lookup obvious:
+$\partial L/\partial E = \text{one\_hot}^\top\,\partial L/\partial X$, non-zero only in the rows
+that occurred. Tied logits are the dot products of $h$ with every embedding row, $z = Eh$, giving $(1.05, 0.45,
 -0.55, 0.05, 0.5)$ and a top probability of $0.371$ for "the". A common slip is to write
 `h @ E` (shape mismatch) or `E.T @ h`.
 """,

@@ -1175,7 +1175,7 @@ nb.md(r"""
 ## Summary
 
 * A learning problem is $\min_\theta L(\theta)$; stationary points include saddles, and in high
-  dimensions saddles, not local minima, are what slow training down.
+  dimensions a plateau is often a saddle or a flat region, not a minimum.
 * Convexity ($\nabla^2 L \succeq 0$) makes every stationary point a global minimum; linear and
   logistic regression are convex, neural networks are not.
 * On a quadratic, GD converges iff $\eta < 2/L$, fastest at $\eta = 2/(L+\mu)$ with rate

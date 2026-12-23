@@ -1221,7 +1221,7 @@ nb.md(r"""
 - Excess risk = approximation + estimation (+ optimisation); the U-curve is their sum.
 - Hoeffding: $P(|\hat p - p| \ge t) \le 2e^{-2nt^2}$ — valid, loose, and exponential, which is
   what makes the union bound cheap. About 4,600 examples pin an accuracy to ±0.02 at 95 %.
-- The best of $m$ models on a validation set is optimistic by up to about
+- The best of $m$ models on a validation set is on average optimistic by up to about
   $\mathbb E[\max \text{ of } m \text{ standard normals}]\cdot\text{SE}$ (1.54 SE for $m = 10$,
   2.51 for $m = 100$, never more than $\sqrt{2\ln m}$); the union bound gives the
   distribution-free envelope.

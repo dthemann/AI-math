@@ -1483,7 +1483,8 @@ exactly — zero training error, and (Section 3) useless predictions between the
 standardisation uses the population standard deviation (`ddof=0`), the convention of
 `StandardScaler`; whichever you choose, the same `mean` and `std` must be applied to new data,
 which is why the function returns them. The condition-number check shows the numerical reason
-to standardise: on $x \in [0, 10]$ the powers $1$ to $x^5$ span five orders of magnitude.
+to standardise: on $x \in [0, 10]$ the powers $1$ to $x^5$ span five orders of magnitude
+and rise almost in step.
 """,
 )
 
