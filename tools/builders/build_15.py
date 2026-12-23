@@ -264,7 +264,7 @@ $m$ have the *same* true accuracy $a$, the maximum of $m$ noisy scores sits abov
 predictions:
 
 * **expected optimism** $\approx \mathbb{E}[\max \text{ of } m \text{ standard normals}] \cdot \sqrt{a(1-a)/n}$
-  (the normal approximation, with $0.56, 1.16, 1.54, 2.25, 2.51$ for $m = 2, 5, 10, 50, 100$);
+  (the normal approximation for independent scores, with $0.56, 1.16, 1.54, 2.25, 2.51$ for $m = 2, 5, 10, 50, 100$);
 * **union-bound envelope**: $P(\max_j \hat a_j - a \ge t) \le m\,e^{-2nt^2}$, so with probability
   $\ge 0.95$ the optimism is below $\sqrt{\ln(m/0.05)/(2n)}$.
 """)
@@ -303,7 +303,7 @@ plt.legend(loc="upper left", fontsize=8); plt.show()
 """)
 
 nb.md(r"""
-Picking the best of ten identical models buys about two points of phantom accuracy on a
+Picking the best of ten equally good models with independent errors buys about two points of phantom accuracy on a
 1,000-example validation set; the best of a hundred, over three. The normal-approximation line
 tracks the simulation closely, and the union-bound envelope — distribution-free, worst-case —
 sits above the simulated 95 % quantile everywhere while growing with the same
@@ -1221,7 +1221,7 @@ nb.md(r"""
 - Excess risk = approximation + estimation (+ optimisation); the U-curve is their sum.
 - Hoeffding: $P(|\hat p - p| \ge t) \le 2e^{-2nt^2}$ — valid, loose, and exponential, which is
   what makes the union bound cheap. About 4,600 examples pin an accuracy to ±0.02 at 95 %.
-- The best of $m$ models on a validation set is optimistic by about
+- The best of $m$ models on a validation set is optimistic by up to about
   $\mathbb E[\max \text{ of } m \text{ standard normals}]\cdot\text{SE}$ (1.54 SE for $m = 10$,
   2.51 for $m = 100$, never more than $\sqrt{2\ln m}$); the union bound gives the
   distribution-free envelope.
@@ -1348,7 +1348,7 @@ $n$ must be an integer and the inequality must still hold. The deviation form is
 equation solved for $\varepsilon$. Note the asymmetry: halving $\varepsilon$ quadruples $n$, while
 cutting $\delta$ from 0.05 to 0.01 only raises $\ln(2/\delta)$ from 3.69 to 5.30 — confidence
 is cheap, precision is expensive. The hidden benchmark size is in the tens of thousands, which
-is why 1,000-example benchmarks cannot resolve one-point differences.
+is why a 1,000-example benchmark cannot pin an accuracy down to one point.
 """,
 )
 
@@ -1887,7 +1887,7 @@ $p \to n$: at the interpolation threshold the feature matrix is square and nearl
 the only way to interpolate noisy labels is with huge coefficients — the test error spikes.
 Beyond $p = n$ there are many interpolators and `lstsq` returns the one of minimum norm; extra
 features let it fit the same data with smaller, smoother weights, so the error falls again and,
-because random ReLU features of a smooth target are a benign feature family, ends below the
+because random ReLU features of a smooth target are a structured feature family, ends below the
 classical minimum. The hidden medians for the default seed are roughly $0.5$, $30$ and $0.3$.
 Using the mean instead of the median still passes but is dominated by a few catastrophic runs
 at $p = n$; forgetting to reuse the *same* `W` across `p` within a run is harmless for the shape
