@@ -87,7 +87,7 @@ print("one_hot @ E equals E[tokens]:", np.allclose(X, E[tokens]))
 print("residual stream X (one row per position):\n", X)
 
 # the gradient of a lookup: only the rows that were used receive anything
-dX = np.ones_like(X)                                   # pretend every output coordinate wants to grow
+dX = np.ones_like(X)                                   # pretend dL/dX = 1 for every output coordinate
 dE = one_hot.T @ dX
 print("rows of E that receive a gradient:", np.flatnonzero(np.abs(dE).sum(axis=1)), "(tokens used:", tokens, ")")
 
@@ -162,7 +162,7 @@ ax.set_title("Attention weights P (each row sums to 1)"); plt.colorbar(im, ax=ax
 
 nb.md(r"""
 Row 1 of the hand example is $(0.401, 0.198, 0.401)$ and its output $(1.203, 0.797)$ — a
-blend of the first and third values. Row 3 attends to everything about equally and returns
+blend of the first and third values. Row 3 gives half its weight to token 3 and a quarter to each of the others, and returns
 the centroid $(1, 1)$. In the heat-map each row is one query's distribution over keys; the
 mixing weights change with the input, which is what makes attention a *data-dependent*
 linear combination rather than a fixed layer.
@@ -449,8 +449,8 @@ identical — a large finite negative number is what most frameworks actually us
 nb.md(r"""
 ## 7. Positional information: equivariance, sinusoids and RoPE
 
-Attention without positions is **permutation-equivariant**: permuting the rows of $X$ permutes
-the output rows identically, $\operatorname{Attn}(\Pi Q, \Pi K, \Pi V) = \Pi\operatorname{Attn}(Q, K, V)$.
+Attention with neither a causal mask nor positions is **permutation-equivariant**: permuting the rows
+of $X$ permutes the output rows identically, $\operatorname{Attn}(\Pi Q, \Pi K, \Pi V) = \Pi\operatorname{Attn}(Q, K, V)$.
 Sinusoidal encodings fix this with a multi-resolution clock,
 
 $$PE(pos, 2i) = \sin(pos\,\omega_i), \quad PE(pos, 2i+1) = \cos(pos\,\omega_i), \quad \omega_i = 10000^{-2i/d},$$
@@ -505,7 +505,7 @@ axes[1].set_xlabel("position j"); axes[1].set_ylabel("position i"); plt.tight_la
 
 nb.md(r"""
 The permutation test passes to machine precision — shuffle the tokens and the outputs
-shuffle with them, so a bare transformer cannot know word order. The sinusoidal table is a
+shuffle with them, so a transformer with neither a causal mask nor positions cannot know word order. The sinusoidal table is a
 set of clocks: the top rows cycle every few positions, the bottom rows barely move over 64
 positions. The shift property holds exactly ($PE(pos+7) = R_7\,PE(pos)$ for every $pos$), and
 the Gram matrix $PE(i)\cdot PE(j)$ is constant along diagonals — the encoding already "knows"
@@ -566,7 +566,7 @@ $$\operatorname{LN}(x) = \gamma\odot\frac{x - \mu}{\sqrt{\sigma^2 + \epsilon}} +
 \mu = \tfrac1d\textstyle\sum_j x_j, \quad \sigma^2 = \tfrac1d\sum_j (x_j - \mu)^2 .$$
 
 A pre-norm block is $X \leftarrow X + \operatorname{MHA}(\operatorname{LN}_1 X)$,
-$X \leftarrow X + W_2\operatorname{GELU}(W_1\operatorname{LN}_2 X + b_1) + b_2$, with
+$X \leftarrow X + \operatorname{GELU}(\operatorname{LN}_2(X)\,W_1 + b_1)\,W_2 + b_2$, with
 $\operatorname{GELU}(u) = u\,\Phi(u)$. We implement all of it and run a two-layer, 4-head toy model.
 """)
 
@@ -687,7 +687,7 @@ for _ in range(4):
     nxt = int(np.argmax(logP[greedy_seq[-1]])); greedy_lp += logP[greedy_seq[-1], nxt]; greedy_seq.append(nxt)
 best = beam_search(logP, 0, 4, B=3)[0]
 print("\ngreedy sequence", greedy_seq, "log-prob %.3f" % greedy_lp)
-print("beam (B=3)     ", best[0], "log-prob %.3f  (beam >= greedy always)" % best[1])
+print("beam (B=3)     ", best[0], "log-prob %.3f" % best[1])
 
 def kv_cache_bytes(n_layer, n_tokens, n_kv_heads, d_head, bytes_per_number=2):
     return 2 * n_layer * n_tokens * n_kv_heads * d_head * bytes_per_number
@@ -702,10 +702,11 @@ for name, cfg in [("GPT-2 small, 1024 ctx", dict(n_layer=12, n_tokens=1024, n_kv
 """)
 
 nb.md(r"""
-Lowering the temperature to 0.5 squares the odds (0.61 → 0.84 for the top token) and halves
+Lowering the temperature to 0.5 squares the ratio of any two probabilities (the top token goes from 0.61 to 0.84) and halves
 the entropy; raising it to 2 flattens the distribution. Top-$k$ and top-$p$ then cut the tail
-and renormalise. Beam search never scores below greedy because greedy is one of the paths it
-considers. The cache arithmetic reproduces the guide: 4 GiB for a 7B model at 8k context in
+and renormalise. Beam search usually scores at least as high as greedy (here it finds the same
+sequence), but not always: the greedy path can drop out of the beam before the end.
+The cache arithmetic reproduces the guide: 4 GiB for a 7B model at 8k context in
 fp16, and a 70B model with grouped-query attention needs *less* cache (2.5 GiB) than the 7B
 model, because only $h_{kv}d_{\text{head}} = 1024$ numbers per layer per token are stored.
 
@@ -827,7 +828,7 @@ axes[1].hist(proj[labels_c == 0], bins=30, alpha=0.7, label="label 0"); axes[1].
 axes[1].set_title("Projection of hidden states onto the concept direction"); axes[1].set_xlabel("h . w"); axes[1].set_ylabel("count"); axes[1].legend()
 plt.tight_layout(); plt.show()
 
-# the guide's 3-D example
+# the guide's example in 3-D (with only two vectors, centring always gives cosine -1)
 u, v = np.array([1., 0, 0]), np.array([0, 1., 0])
 print("\ncos(u, v) = %.3f;  after adding (3,3,3) to both: %.3f;  after centring again: %.3f"
       % (u @ v, (u + 3) @ (v + 3) / np.linalg.norm(u + 3) / np.linalg.norm(v + 3),
@@ -837,7 +838,7 @@ print("\ncos(u, v) = %.3f;  after adding (3,3,3) to both: %.3f;  after centring 
 nb.md(r"""
 The shared offset makes every pair of tokens look alike (mean cosine around 0.9); subtracting
 the mean vector restores a distribution centred on zero, and *then* cosine similarity means
-something. The probe recovers the planted concept direction almost exactly and classifies
+something. The probe finds a direction close to the planted one (cosine 0.83) and classifies
 held-out tokens with high accuracy — the operational meaning of "the concept is linearly
 represented". Both diagnostics are routine when building retrieval indexes or interpreting
 hidden states.
@@ -859,7 +860,7 @@ nb.md(r"""
   $124{,}439{,}808$ parameters follow from its config; attention dominates beyond $n = 6d$.
 - The causal mask ($-\infty$ above the diagonal, built with `np.where`) makes every position a
   valid next-token prediction, so one pass gives $n$ loss terms.
-- Attention is permutation-equivariant; sinusoidal encodings shift by rotations, RoPE makes
+- Attention without a causal mask is permutation-equivariant; sinusoidal encodings shift by rotations, RoPE makes
   the score a function of the relative offset only.
 - LayerNorm normalises each token over its features; pre-norm residual blocks let the stream
   grow while the sub-layers see unit-scale inputs.
@@ -1795,7 +1796,8 @@ task and the data generator.
   token; the plot has a title, axis labels and a colour bar. You can explain why the model is
   free to pick any of them and why it may pick different ones at different positions.
 - You can explain in two sentences why the model needs the position table to solve this task
-  (a bare attention layer is permutation-equivariant and cannot say "4 steps back"), and
+  (without it, a single causal attention layer sees the earlier tokens as an unordered
+  collection and cannot say "4 steps back"), and
   predict what happens if you remove `P` — then test it.
 - You can point to the line in your backward pass that implements the softmax Jacobian and
   explain why it is $P\odot(\cdot - \text{rowsum})$ rather than a full $n\times n\times n$ tensor.
@@ -1820,8 +1822,8 @@ attention heat-map shows diagonal bands at offsets 4, 9 and 14: query position $
 key $i - 4$, $i - 9$ or $i - 14$, whose *next* token is in every case the target — the task does
 not distinguish between these copy sources, so the model settles on whichever the optimiser
 reached first for each query position, and the total weight on the valid set is close to 1.
-Without the position table the loss plateaus near $\ln 8$ — the model can see which tokens are
-present but not where.
+Without the position table the loss plateaus at about $1.8$, not far below the $\ln 8 \approx 2.08$
+of guessing — the model can see which tokens are present but not where.
 """,
     solution_code=PROJECT_DATA + r"""
 
