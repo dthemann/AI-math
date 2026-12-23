@@ -680,7 +680,7 @@ def fig_paired_comparison():
         ax3.plot([k], [expected_max(k)], "o", color="C0", ms=6, zorder=5)
         label(ax3, (k, expected_max(k)), f"{expected_max(k):.2f} σ", color="C0", offset=(-6, 3), ha="right", fontsize=9.5)
     em5 = expected_max(5)
-    ax3.text(0.97, 0.05, f"five seeds, s = {s:.2f} points:\nexpect +{em5 * s:.2f}, best seed +{gain:.2f}\n50 entries, SE 0.73: expect +1.6",
+    ax3.text(0.97, 0.05, f"five seeds, s = {s:.2f} points:\nexpect +{em5 * s:.2f}, best seed +{gain:.2f}\n50 entries, SE 0.73: at most +1.6",
              transform=ax3.transAxes, ha="right", va="bottom", fontsize=8.5, bbox=WHITE_BOX)
     ax3.set_xscale("log"); ax3.set_xlim(1, 100); ax3.set_ylim(0, 2.8)
     log_xticks(ax3, [1, 3, 5, 10, 50, 100])
