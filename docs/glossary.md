@@ -152,7 +152,7 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Data-generating process** — The unknown mechanism that produces the observations; what "the population" means when there is no finite list of all possible images or sentences. Statistics asks which process produced the data you have. → [Module 10](../part-4-statistics/10-estimation-and-sampling/README.md)
 
-**Deadly triad** — Bootstrapping, function approximation and off-policy data: any two are safe, all three together can make value estimates diverge. Target networks, replay buffers and small learning rates are the engineering response in deep RL. → [Module 19](../part-6-deep-learning-and-modern-ai/19-markov-decision-processes-and-rl/README.md)
+**Deadly triad** — Bootstrapping, function approximation and off-policy data: with linear features any two are safe, all three together can make value estimates diverge. Target networks, replay buffers and small learning rates are the engineering response in deep RL. → [Module 19](../part-6-deep-learning-and-modern-ai/19-markov-decision-processes-and-rl/README.md)
 
 **Design matrix** — The $n \times d$ data matrix $\mathbf{X}$ with one row per sample and one column per feature; a layer computes $\mathbf{X}\mathbf{W} + \mathbf{b}$ and least squares solves $\mathbf{X}^\top\mathbf{X}\hat{\boldsymbol{\beta}} = \mathbf{X}^\top\mathbf{y}$. → [Module 01](../part-1-linear-algebra/01-vectors-and-geometry/README.md)
 
@@ -600,7 +600,7 @@ This glossary collects the terms the nineteen concept guides define, in alphabet
 
 **Sensitivity, specificity, PPV and NPV** — Sensitivity is $P(\text{positive} \mid \text{disease})$, specificity $P(\text{negative} \mid \text{healthy})$; the positive and negative predictive values invert them with Bayes' theorem and depend on prevalence: $\mathrm{PPV} = \frac{\mathrm{se}\cdot\pi}{\mathrm{se}\cdot\pi + (1 - \mathrm{sp})(1 - \pi)}$. → [Module 07](../part-3-probability/07-probability-foundations/README.md)
 
-**SGD (stochastic gradient descent)** — Gradient descent on a mini-batch estimate of the gradient, which is unbiased with covariance about $\boldsymbol{\Sigma}/b$ for batch size $b$; the noise leaves the iterates in a ball around the minimum whose size scales with $\eta$, which decaying schedules shrink. → [Module 05](../part-2-calculus-and-optimization/05-optimization/README.md)
+**SGD (stochastic gradient descent)** — Gradient descent on a mini-batch estimate of the gradient, which is unbiased with covariance about $\boldsymbol{\Sigma}/b$ for batch size $b$; the noise leaves the iterates in a ball around the minimum whose squared radius scales with $\eta$, which decaying schedules shrink. → [Module 05](../part-2-calculus-and-optimization/05-optimization/README.md)
 
 **Shattering** — A hypothesis class shatters a set of $n$ points when it realises all $2^n$ labellings of them; the VC dimension is the largest such $n$. → [Module 15](../part-5-learning-theory/15-generalization-and-learning-theory/README.md)
 

@@ -452,7 +452,7 @@ def fig_pca_centring_scaling():
     ax3.plot(Xs[:, 0], Xs[:, 1], "o", color="C0", ms=7, zorder=4)
     line(ax3, ws, through=mus, span=(-31, 29), color="C1", lw=1.6, zorder=2)
     ax3.plot(*mus, "D", color="C3", ms=5, zorder=3)
-    label(ax3, mus + 18 * ws, "PC1 at $84.9^\\circ$,\nloadings $(0.09, 1.00)$:\nexplains 99.8 %", color="C1", offset=(8, 0),
+    label(ax3, mus + 18 * ws, "PC1 at $84.8^\\circ$,\nloadings $(0.09, 1.00)$:\nexplains 99.8 %", color="C1", offset=(8, 0),
           fontsize=9.5, va="center")
     label(ax3, mus, "$\\mu = (5, 30)$", color="C3", offset=(7, -4), fontsize=10, va="top")
     label(ax3, (13, -0.5), "standardise both\ncolumns to get (a)\nback: $45^\\circ$, 95 %",
