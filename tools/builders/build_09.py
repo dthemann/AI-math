@@ -1370,7 +1370,7 @@ $d(d+1)/2$ variances and covariances at once. $w^\top S w$ is the variance of th
 $\mathbf{X}w$ — the check confirms this identity exactly, which is the content of $\operatorname{Var}(a^\top X) = a^\top\Sigma a$.
 The equal-weight volatility of about $14.7\%$ sits well below the average volatility of $20\%$ because the
 correlations are moderate. The matrix with correlations $0.9, 0.9, -0.9$ is symmetric with a unit diagonal but
-has eigenvalue $-0.8$: assets 2 and 3 cannot both move with asset 1 and against each other, and `is_psd` must
+has eigenvalue $-0.8$: assets 2 and 3 cannot both move closely with asset 1 and against each other, and `is_psd` must
 reject it. A common slip is to use `np.linalg.eigvals`, which returns complex numbers with tiny imaginary parts;
 `eigvalsh` exploits symmetry and returns sorted real eigenvalues.
 """,
