@@ -199,8 +199,8 @@ A model that is linear in its *coefficients* can be as curved as you like in $x$
 by features $\phi(x) = (1, x, x^2, \dots, x^k)$ and run the same least squares. Two things go
 wrong when $k$ is large. Statistically, a degree-9 polynomial through 10 points interpolates
 them exactly and oscillates wildly in between. Numerically, the columns $x^k$ have wildly
-different scales and rise almost in step, so the design matrix is badly conditioned (Module 03) unless you
-**standardise** $x$ first.
+different scales and neighbouring ones rise almost in step, so the design matrix is badly
+conditioned (Module 03) unless you **standardise** $x$ first.
 """)
 
 nb.code(r"""
@@ -1483,8 +1483,8 @@ exactly — zero training error, and (Section 3) useless predictions between the
 standardisation uses the population standard deviation (`ddof=0`), the convention of
 `StandardScaler`; whichever you choose, the same `mean` and `std` must be applied to new data,
 which is why the function returns them. The condition-number check shows the numerical reason
-to standardise: on $x \in [0, 10]$ the powers $1$ to $x^5$ span five orders of magnitude
-and rise almost in step.
+to standardise: on $x \in [0, 10]$ the powers $1$ to $x^5$ span five orders of magnitude,
+and neighbouring powers such as $x^4$ and $x^5$ rise almost in step.
 """,
 )
 
