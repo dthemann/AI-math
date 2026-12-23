@@ -640,8 +640,9 @@ nb.md(r"""
 Test and interval agree in 100% of experiments, because they are two readings of one inequality. The TOST
 rows show why "not significant" is not "equivalent": all four classic tests fail to reject the null of no
 difference, yet only the two precise studies demonstrate equivalence within $\pm 2$; the imprecise ones are
-simply inconclusive. A generic drug's bioequivalence, or a quantised model's "no loss of accuracy", must be
-shown this way, with the margin fixed in advance.
+simply inconclusive. A generic drug's bioequivalence must be shown this way; for
+a quantised model's "no loss of accuracy" the test against $-\Delta$ alone (non-inferiority) is enough.
+In both cases the margin must be fixed in advance.
 """)
 
 # ---------------------------------------------------------------- 7. multiple comparisons
