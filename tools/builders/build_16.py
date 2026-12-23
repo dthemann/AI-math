@@ -1194,7 +1194,8 @@ nb.md(r"""
 * Initialisation is a calculation: $\operatorname{Var}(z) = n_{\text{in}} \sigma_w^2 \sigma_x^2$, so $\sigma_w^2 = 1/n_{\text{in}}$ (tanh) or
   $2/n_{\text{in}}$ (ReLU); scale 0.01 at width 256 loses eight (tanh) to ten (ReLU) orders of magnitude in ten layers,
   and scale 1.0 gains ten with ReLU (tanh saturates at $\pm 1$ instead).
-* Gradients through depth are products of Jacobians: sigmoid chains vanish like $4^{-L}$, tanh chains
+* Gradients through depth are products of Jacobians: sigmoid chains with weights at the
+  usual scale vanish like $4^{-L}$, tanh chains
   also vanish when their weights are too small, and twice the He variance makes a ReLU chain explode; ReLU + He, batch norm and residual connections
   ($I + J$) keep the product near 1.
 * Batch norm standardises per unit over the batch, has a non-trivial backward pass, is scale-invariant, and
@@ -2242,7 +2243,7 @@ ex.add_conceptual(
     answer_md=r"""
 1. $(\cdots((XW_1 + b_1)W_2 + b_2)\cdots)W_{20} + b_{20} = X(W_1 W_2 \cdots W_{20}) + b'$: a single affine map. The network
    can represent exactly what linear (or logistic) regression can — one hyperplane — with 19 redundant factorisations
-   of one matrix, worse conditioning, and more parameters. Depth adds expressive power only through a non-polynomial
+   of one matrix, worse conditioning, and more parameters. Depth adds expressive power only through a
    nonlinearity between the layers.
 2. A ReLU zeroes the negative half of a symmetric pre-activation, so $E[\mathrm{ReLU}(z)^2] = \tfrac12 E[z^2]$. The next layer's
    pre-activation variance is therefore $n_{\text{in}} \sigma_w^2 \cdot \tfrac12 \sigma_z^2$, and keeping it equal to $\sigma_z^2$ requires
