@@ -144,7 +144,7 @@ $$
 \mathrm{Var}(\theta_\infty) = \frac{\eta\,\sigma^2}{\lambda(2 - \eta\lambda)} \approx \frac{\eta\, \sigma^2}{2\lambda},
 $$
 
-a "noise ball" whose size is proportional to $\eta$. Hence the learning-rate *schedule*: a large $\eta$ early for fast progress, then decay so the ball shrinks. The classical conditions $\sum_t \eta_t = \infty$, $\sum_t \eta_t^2 < \infty$ (e.g. $\eta_t \propto 1/t$) guarantee convergence; in practice step decay, cosine decay $\eta_t = \eta_{\min} + \tfrac12(\eta_{\max} - \eta_{\min})\big(1 + \cos(\pi t/T)\big)$ and a linear *warm-up* from $0$ over the first few hundred steps (which protects against early large, poorly-estimated steps) are the common choices.
+a "noise ball" whose squared radius is, for $\eta\lambda \ll 1$, proportional to $\eta$: a four times smaller $\eta$ then halves the radius. Hence the learning-rate *schedule*: a large $\eta$ early for fast progress, then decay so the ball shrinks. The classical conditions $\sum_t \eta_t = \infty$, $\sum_t \eta_t^2 < \infty$ (e.g. $\eta_t \propto 1/t$) guarantee convergence; in practice step decay, cosine decay $\eta_t = \eta_{\min} + \tfrac12(\eta_{\max} - \eta_{\min})\big(1 + \cos(\pi t/T)\big)$ and a linear *warm-up* from $0$ over the first few hundred steps (which protects against early large, poorly-estimated steps) are the common choices.
 
 *Why the mini-batch gradient is unbiased.* A uniformly random batch of size $b$ contains any given example $i$ with probability $\binom{n-1}{b-1}\big/\binom{n}{b} = b/n$. Hence
 
@@ -382,7 +382,7 @@ Three assets have volatilities $20\%$, $15\%$ and $30\%$; the first two are stro
 | $\eta < 2/L$, rate $(\kappa-1)/(\kappa+1)$ | learning-rate choice, `StandardScaler`, batch/layer norm | explains divergence and slow training |
 | Unbiased mini-batch gradients | `DataLoader`, `SGDClassifier`, online recommenders | scales to data that does not fit in memory |
 | LR schedules, warm-up | `CosineAnnealingLR`, `OneCycleLR`, transformer recipes | shrinks the noise ball; protects early steps |
-| Noise ball $\propto \eta/b$ | large-batch training, the linear scaling rule $\eta \propto b$ | why the learning rate is raised with the batch size |
+| Noise-ball variance $\propto \eta/b$ | large-batch training, the linear scaling rule $\eta \propto b$ | why the learning rate is raised with the batch size |
 | Momentum / Nesterov | `SGD(momentum=0.9)` for CNNs | $\sqrt\kappa$ instead of $\kappa$ steps |
 | Adam / AdamW | `AdamW` for transformers, diffusion models | per-parameter scale invariance; decoupled decay |
 | Exponential moving averages, bias correction | Adam's $m_t$ and $v_t$, batch-norm running statistics, weight averaging | memory $\approx 1/(1-\beta)$ steps; averages started at zero need correcting |

@@ -230,8 +230,8 @@ nb.md(r"""
 $$\frac{\partial p_i}{\partial z_j} = p_i(\delta_{ij} - p_j), \qquad J = \operatorname{diag}(p) - pp^\top,
 \qquad \frac{\partial L}{\partial z} = J^\top g = p\odot\big(g - (p^\top g)\mathbf 1\big).$$
 
-We verify $J$ against central finite differences, watch it shrink as the softmax saturates
-(and as the temperature drops), then check the full attention backward pass
+We verify $J$ against central finite differences, watch it shrink as the logits grow and the softmax
+saturates, then check the full attention backward pass
 $\partial V = P^\top G$, $\partial S = P\odot(GV^\top - \operatorname{rowsum}(GV^\top\odot P))$,
 $\partial Q = \partial S\,K/\sqrt{d_k}$, $\partial K = \partial S^\top Q/\sqrt{d_k}$ the same way.
 """)
@@ -289,14 +289,15 @@ print("  dV max error %.2e" % np.abs(dV - fd_grad(lambda M: loss(Qa, Ka, M), Va)
 nb.md(r"""
 Every entry of $J$ matches the finite-difference estimate to about $10^{-10}$, and every row
 sums to zero: adding a constant to all logits changes nothing, so the loss has no gradient
-in that direction. Scaling the logits by 8 (temperature $1/8$) drives $p_{\max}$ to $0.9998$
-and the largest Jacobian entry to about $4\times10^{-5}$ — five thousand times smaller than at
-scale 1. The attention backward formulas also agree with finite differences; notice that
+in that direction. Scaling the logits by 8 (temperature $1/8$) drives $p_{\max}$ to $0.99996$
+(printed as 1.0000) and the largest entry of $\operatorname{diag}(p) - pp^\top$ to about $4\times10^{-5}$ — five thousand
+times smaller than at scale 1. The attention backward formulas also agree with finite differences; notice that
 $\partial V = P^\top G$ needs no Jacobian at all, while $\partial Q$ and $\partial K$ pass
 through $P\odot(\cdot)$ and vanish wherever a row of $P$ is saturated.
 
 **Try it yourself:** set `z = np.log(np.array([0.98, 0.01, 0.01]))` and recompute `J`. What
-is the largest entry now, and what does that mean for a classifier that is already confident?
+is the largest entry now? Then compute the $p - y$ that cross-entropy sends to these logits when the second class is
+the right one: why can a classifier that is confident and wrong still learn?
 """)
 
 # ---------------------------------------------------------------- Section 5
@@ -1181,7 +1182,8 @@ For $i = j$ the quotient rule gives $p_i - p_i^2$, for $i \ne j$ it gives $-p_ip
 form $\operatorname{diag}(p) - pp^\top$, which is symmetric with zero row sums because
 $\sum_j p_j = 1$. Central differences have error $O(\epsilon^2)$, so with $\epsilon = 10^{-6}$ the
 agreement is to about $10^{-9}$. At $z = (6, 0, 0, 0)$ the top probability is $0.993$ and the
-largest Jacobian entry is $p_1(1-p_1) \approx 0.0074$ — the gradient wall that saturation builds.
+largest Jacobian entry is $p_1(1-p_1) \approx 0.0073$ — the wall that saturation builds for every upstream
+gradient of ordinary size (that of cross-entropy grows like $1/p_y$ and gets over it).
 """,
 )
 

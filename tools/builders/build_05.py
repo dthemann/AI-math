@@ -582,8 +582,9 @@ $5.1\times10^{-4}$ for the $1/t$ decay and $5.2\times10^{-2}$ for the constant s
 of magnitude better) using exactly the same gradients. Large-model training recipes (warm-up, then cosine
 decay to 10% of the peak) are this experiment at scale.
 
-**Try it yourself:** change the batch-8 constant step to `eta / 4`. The noise floor drops by about
-4x, but how many more epochs does the first phase take?
+**Try it yourself:** change the batch-8 constant step to `eta / 4`. The noise floor drops about
+ninefold (fourfold is the rule for small steps, and $\eta = 1/L$ is not one). How many more epochs does the first
+phase take?
 """)
 
 # ---------------------------------------------------------------- 5. momentum & adaptive
