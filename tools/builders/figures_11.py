@@ -207,7 +207,7 @@ def fig_numerical_mle():
     ax.set_xticks([1, 3, 10, 30, 100]); ax.set_xticklabels(["1", "3", "10", "30", "100"])
     ax.minorticks_off()
     ax.set_xlim(0.5, 200); ax.set_ylim(0, 1.02)
-    pointer(ax, (ec50, 0.5), (40, 0.25), f"EC$_{{50}}$ = $\\exp(-\\hat a/\\hat b)$\n= {ec50:.2f} mg", color=GREY_TEXT)
+    pointer(ax, (ec50, 0.5), (40, 0.25), f"ED$_{{50}}$ = $\\exp(-\\hat a/\\hat b)$\n= {ec50:.2f} mg", color=GREY_TEXT)
     ax.legend(loc="upper left")
     ax.set_title("(b) Dose–response: the MLE exists")
     ax.set_xlabel("dose (mg, log scale)"); ax.set_ylabel("fraction responding")

@@ -632,7 +632,7 @@ negative; Wilson's never leaves $[0, 1]$. The hand-written Wilson formula matche
 nb.md(r"""
 ## 6. The bootstrap, from scratch
 
-There is no standard-error formula for a median or a 95th percentile that works well at $n = 200$. So we
+The standard-error formula for a median or a 95th percentile needs the unknown density at that point. So we
 resample: draw 200 values *with replacement* from the 200 latencies of Section 2, compute the statistic,
 repeat $B = 10{,}000$ times. The spread of the replicates estimates the standard error, and their 2.5%
 and 97.5% quantiles form the **percentile interval**. We also bootstrap the mean, where we *can* check
@@ -676,10 +676,10 @@ nb.md(r"""
 For the mean the bootstrap reproduces the formula (SE 6.2 vs 6.1 ms, interval matching the $t$-interval
 to within a millisecond) — reassuring, and a good unit test for bootstrap code. For the median and the
 95th percentile it produces intervals that no formula in this module could. Notice the p95 histogram:
-lumpy and more than three times wider than the median's, because a 95th percentile of 200 values is
-decided by the ten largest observations. The bootstrap distribution also reveals skew — the interval for the
-95th percentile is far from symmetric around the estimate (44 ms below it, 22 ms above), because resampling
-can lose the few largest values but cannot invent larger ones.
+lumpy and more than three times wider than the median's, because only ten of the 200
+values lie above a 95th percentile, and out there neighbouring values are far apart. The bootstrap
+distribution also reveals skew — the interval for the 95th percentile is far from symmetric around the
+estimate (44 ms below it, 22 ms above).
 
 One caution before trusting these intervals: compare them with the truth, which we know here because we
 built the population — true median 150 ms, true mean 179.6 ms, true 95th percentile 402.4 ms. This particular
@@ -865,7 +865,7 @@ have.
 ### The best of $k$ seeds is biased upward
 
 Suppose $k$ training runs (or checkpoints, or hyper-parameter settings) all have the *same* true
-accuracy 0.80 and are each scored on a validation set of 200 examples. Reporting the best one
+accuracy 0.80 and are each scored on an independent validation set of 200 examples. Reporting the best one
 overstates the truth by roughly $\operatorname{SE} \times \mathbb E[\max \text{ of } k \text{ standard normals}]$.
 """)
 
@@ -911,9 +911,9 @@ nb.md(r"""
 - $\text{MSE} = \text{bias}^2 + \text{variance}$; the unbiased variance estimator has the largest MSE of the three divisors, and James–Stein beats the unbiased mean vector for every $\theta$ when $p \ge 3$.
 - The standard error of a mean is $\sigma/\sqrt n$ and of a proportion $\sqrt{p(1-p)/n}$, exactly; the CLT supplies the normal shape.
 - A 95% confidence interval is a procedure with 95% coverage; $z$-with-$s$ under-covers at small $n$, and the Wald interval under-covers near $p = 0$ or $1$ — use $t$ and Wilson.
-- The bootstrap resamples the sample to estimate standard errors and percentile intervals for statistics without formulas; it reproduces $s/\sqrt n$ for the mean, handles medians, quantiles and correlations, and fails for the maximum.
+- The bootstrap resamples the sample to estimate standard errors and percentile intervals for statistics without a simple formula; it reproduces $s/\sqrt n$ for the mean, handles medians, quantiles and correlations, and fails for the maximum.
 - Sample size grows like $1/e^2$: ± 3 points needs about 1,000 observations, ± 1 point about 10,000.
-- A test accuracy is a proportion with an SE; compare models on paired disagreements; the best of $k$ noisy scores is biased upward by about $\text{SE} \times \mathbb E[\max_k]$.
+- A test accuracy is a proportion with an SE; compare models on paired disagreements; the best of $k$ noisy scores is biased upward by up to about $\text{SE} \times \mathbb E[\max_k]$.
 
 **Next:** open `exercises.ipynb` and work through the self-checked problems; the solutions notebook has reference implementations.
 """)
@@ -1808,7 +1808,7 @@ second classifier you like). Use `rng = np.random.default_rng(2024)` for the boo
    95% interval, and a bootstrap 95% percentile interval obtained by resampling the test *examples*
    ($B \ge 2000$).
 2. For each model: test **F1 score** (computed by hand from TP, FP, FN) with a bootstrap SE and interval —
-   there is no formula for this one.
+   there is no simple formula for this one.
 3. A **paired** comparison: the accuracy difference B − A with the paired SE from the disagreement counts,
    the paired bootstrap interval for the accuracy difference *and* for the F1 difference (use the *same*
    resample indices for both models), and the unpaired SE for contrast.

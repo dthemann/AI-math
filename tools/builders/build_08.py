@@ -866,7 +866,8 @@ small remaining distance and the curve flattens towards that noise level, the le
 already reached (in this run its points happen to fall a little below the grey line). The
 Berry–Esseen bound for the Exponential sits above the Exponential curve with exactly the slope $-1/2$ (that it
 runs along the Bernoulli curve is a coincidence; the Bernoulli's own bound, in the table, is larger). The *rate*
-is universal, the *constant* is set by skewness. This is why "$n = 30$ is enough" is a rule of thumb for roughly
+$1/\sqrt{n}$ of the bound is universal; its *constant* grows with $\rho/\sigma^3$, where
+$\rho = \mathbb{E}|X-\mu|^3$, and is large for strongly skewed sources. This is why "$n = 30$ is enough" is a rule of thumb for roughly
 symmetric data and a trap for rare events.
 
 **Try it yourself:** set `p_rare = 0.01` and re-run both cells — then read the number of samples a
@@ -1029,9 +1030,12 @@ nb.md(r"""
 - Binomial($n, \lambda/n$) → Poisson($\lambda$); Exponential gaps produce Poisson counts; the Poisson has mean = variance.
 - The Normal is closed under sums and standardisation; the 68–95–99.7 rule and the Q–Q plot are the quick checks; the log-normal's mean is $e^{\mu + \sigma^2/2}$.
 - Gamma, Chi-square and Student-t are built from Exponentials and Normals; the Beta is a distribution over a probability and updates by adding counts.
-- MGFs multiply under independent sums (Poisson + Poisson = Poisson); heavy tails show as straight lines on a log–log survival plot and as kurtosis that never settles.
+- MGFs multiply under independent sums (Poisson + Poisson = Poisson); power-law tails show as straight lines on a log–log survival plot and,
+  when the fourth moment is infinite, as kurtosis that never settles.
 - The LLN makes averages converge whenever the mean exists: at rate $\sigma/\sqrt{n}$ when the variance is finite, more slowly and in jumps when it is not (Student-t(2)); with no mean at all (Cauchy) the average never settles. Luck is diluted, not repaid.
-- The CLT makes standardised averages Normal at rate $1/\sqrt{n}$ with a constant set by skewness; rare events need thousands of samples, Cauchy data never get there.
+- The CLT makes standardised averages approximately Normal, with a CDF error of at most
+  $0.48\,\mathbb{E}|X-\mu|^3/(\sigma^3\sqrt{n})$, which is large
+  for strongly skewed sources; rare events need thousands of samples, Cauchy data never get there.
 - Monte Carlo turns expectations into averages with error bar $\hat\sigma/\sqrt{n}$; antithetic variates shrink $\hat\sigma$ for monotone integrands.
 
 **Next:** open `exercises.ipynb` and work through the self-checked problems; the solutions notebook has reference implementations.
@@ -1801,7 +1805,7 @@ check('Cauchy source: variance explodes and the distance to the Normal stays lar
     explanation_md=r"""
 Standardising by the *true* $\mu$ and $\sigma$ and multiplying by $\sqrt{n}$ removes the $1/\sqrt{n}$ shrinkage,
 so what remains is pure shape: for the Exponential at $n = 30$ the result has mean 0, variance 1 and a residual
-skewness of $\gamma_1/\sqrt{n} = 0.365$, which is the whole content of the Berry–Esseen story. The Kolmogorov
+skewness of $\gamma_1/\sqrt{n} = 0.365$, the first correction to the bell. The Kolmogorov
 distance is the natural ruler — $0.16$ at $n = 1$ (an Exponential is not a Normal), about $0.025$ at $n = 30$,
 heading to 0 like $1/\sqrt{n}$. For the Cauchy there is no $\mu$ and no $\sigma$; plugging in nominal values
 produces "standardised means" whose variance is enormous and grows with `reps`, and whose distance to the

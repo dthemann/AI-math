@@ -535,7 +535,7 @@ for g in [0.5, 0.8, 0.9, 0.95, 0.99]:
 
 nb.md(r"""
 Policy iteration finishes in a handful of iterations whatever $\gamma$ is, each costing a $25 \times 25$ linear
-solve, and agrees with value iteration to machine precision. Value iteration's sweep count rises only gently (from
+solve, and agrees with value iteration to within its stopping tolerance. Value iteration's sweep count rises only gently (from
 22 to 36) and stays far below the worst-case bound $\ln(\lVert V^*\rVert_\infty/\epsilon)/\ln(1/\gamma)$ — about 2,000 at
 $\gamma = 0.99$. The reason is that this task is *episodic*: the goal and the pit are absorbing with value 0, so an
 error is carried forward only along paths that have not yet terminated, and the asymptotic factor per sweep is

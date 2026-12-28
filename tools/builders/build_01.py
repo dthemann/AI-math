@@ -1119,7 +1119,7 @@ p4 = _safe(lambda: project(np.array([1., 2., 3., 4.]), np.array([1., 1., 0., 1.]
 check_hash('hidden: fraction of ||a||^2 explained by b for a=(1,2,3,4), b=(1,1,0,1)', _safe(lambda: float((p4 @ p4) / 30.0)), '__H_E6A__')
 """),
     explanation_md=r"""
-The coefficient $t^\star = \mathbf{a}\cdot\mathbf{b}/\mathbf{b}\cdot\mathbf{b}$ is the minimiser of $\|\mathbf{a} - t\mathbf{b}\|^2$, and multiplying it by $\mathbf{b}$ gives the closest point on the line. The residual is orthogonal by construction: $\mathbf{r}\cdot\mathbf{b} = \mathbf{a}\cdot\mathbf{b} - t^\star\,\mathbf{b}\cdot\mathbf{b} = 0$. The classic mistake is to write $(\mathbf{a}\cdot\mathbf{b})\,\mathbf{b}$ without the denominator, which is only right when $\|\mathbf{b}\| = 1$ — the 5-D check with $\mathbf{b}$ scaled by 3 would then fail by a factor of 9. The explained fraction $\|\mathbf{p}\|^2/\|\mathbf{a}\|^2$ equals $\cos^2\theta$, the $R^2$ of a one-variable regression through the origin.
+The coefficient $t^\star = \mathbf{a}\cdot\mathbf{b}/\mathbf{b}\cdot\mathbf{b}$ is the minimiser of $\|\mathbf{a} - t\mathbf{b}\|^2$, and multiplying it by $\mathbf{b}$ gives the closest point on the line. The residual is orthogonal by construction: $\mathbf{r}\cdot\mathbf{b} = \mathbf{a}\cdot\mathbf{b} - t^\star\,\mathbf{b}\cdot\mathbf{b} = 0$. The classic mistake is to write $(\mathbf{a}\cdot\mathbf{b})\,\mathbf{b}$ without the denominator, which is only right when $\|\mathbf{b}\| = 1$ — for $\mathbf{b} = (4, 2)$ the result would be 20 times too long. The explained fraction $\|\mathbf{p}\|^2/\|\mathbf{a}\|^2$ equals $\cos^2\theta$, the $R^2$ of a one-variable regression through the origin.
 """,
 )
 

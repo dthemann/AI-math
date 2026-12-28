@@ -90,8 +90,9 @@ print("automatic differentiation of x**3 at 2 gives 3*x**2 =", 3 * x0**2, "with 
 """)
 
 nb.md(r"""
-Notice the V shape. Left of its vertex the two evaluations of $f$ agree to almost all their
-digits and the subtraction destroys the rest (each curve follows the dotted round-off line); right
+Notice the V shape. Left of its vertex the two evaluations of $f$ agree in their leading
+digits, the subtraction leaves only the last ones, and dividing by a small $h$ magnifies the rounding
+error in them (each curve follows the dotted round-off line); right
 of it the Taylor remainder dominates (each curve lies on its dashed truncation line, slope 1 for
 forward and slope 2 for central differences). Central differences buy two to three orders of magnitude at
 the price of one extra evaluation per input — and a
@@ -833,7 +834,8 @@ for name, gn, gv in zip(["dW1", "db1", "dW2", "db2", "dW3", "db3"], grads_np, gr
 nb.md(r"""
 Identical to about $10^{-16}$: the matrix rules are the scalar closures, summed over a batch and
 written as matrix products. Watch the shape logic in `forward_backward_numpy`: $\bar W$ must have
-$W$'s shape, so `G.T @ A` is the only arrangement that can be right; and every bias — broadcast
+$W$'s shape, so for `W1` and `W3` only `G.T @ A` can be right
+(for the square `W2`, the wrong product `A.T @ G` has the right shape too); and every bias — broadcast
 across the batch in the forward pass — becomes a `sum(axis=0)` in the backward pass.
 
 ### The fused softmax-cross-entropy gradient
@@ -2308,7 +2310,7 @@ From $Y_{ij} = \sum_k A_{ik} B_{kj}$: $A_{ik}$ appears in row $i$ of $Y$ with co
 $\bar A_{ik} = \sum_j G_{ij} B_{kj} = (G B^\top)_{ik}$; and $B_{kj}$ appears in column $j$ with coefficients $A_{ik}$, so
 $\bar B_{kj} = \sum_i A_{ik} G_{ij} = (A^\top G)_{kj}$. The rectangular test matters: with square matrices several wrong
 arrangements (such as $B^\top G$) still have the right shape and only fail numerically, whereas with $3\times4$ and $4\times2$
-matrices only the correct formula even multiplies. Note that the numerical witness never needs to know the rule — it
+matrices only the correct formula gives the right shape. Note that the numerical witness never needs to know the rule — it
 perturbs entries and re-runs the loss, which is why it is trustworthy.
 """)
 

@@ -406,7 +406,7 @@ def fig_tails():
         label(ax2, (pv, skew(pv)), txt, color="C3", offset=off, ha=ha, fontsize=9.5)
     ax2.set_xlim(0.003, 0.56); ax2.set_ylim(-0.5, 12)
     ax2.set_xticks([0.003, 0.01, 0.03, 0.1, 0.3, 0.5]); ax2.set_xticklabels(["0.003", "0.01", "0.03", "0.1", "0.3", "0.5"])
-    ax2.set_title("(b) Skewness of a Bernoulli($p$): the number\nthat sets the speed of the CLT (Section 10)")
+    ax2.set_title("(b) Skewness of a Bernoulli($p$): the larger\nit is, the slower the CLT works (Section 10)")
     ax2.set_xlabel("success probability $p$ (log scale)"); ax2.set_ylabel("skewness $\\gamma_1$")
     fig.tight_layout()
     return fig

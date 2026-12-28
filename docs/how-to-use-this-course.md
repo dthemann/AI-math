@@ -29,20 +29,20 @@ Each check cell prints a line per test:
 
 ## Suggested rhythm
 
-A module takes roughly 6–10 hours; the concept guides are long (typically 7,000–12,000 words) because every idea is worked through with numbers. A workable split:
+A module takes roughly 6–10 hours; the concept guides are long (typically 9,000–15,000 words) because every idea is worked through with numbers. A workable split:
 
 | Session | Length | What |
 |---------|--------|------|
 | 1 | 90–150 min | Read the guide's numbered concept sections; work the examples by hand. |
-| 2 | 60–120 min | Finish the guide (pitfalls, case studies), then run the lesson notebook and do the *Try it yourself* prompts. |
-| 3 | 60–120 min | Exercises ★☆☆ and ★★☆. |
+| 2 | 90–150 min | Finish the guide (pitfalls, case studies), then run the lesson notebook and do the *Try it yourself* prompts. |
+| 3 | 90–150 min | Exercises ★☆☆ and ★★☆. |
 | 4 | 90–150 min | Stretch exercises, the mini-project, then compare with the solutions; re-read the cheat sheet and answer the self-assessment questions from memory. |
 
 Spacing the sessions over several days beats doing them back-to-back: the self-assessment questions at the end of each guide are also good material for spaced repetition a week or a month later.
 
 ## Prerequisites and order
 
-The parts build on each other, but the dependencies are explicit: every guide has a **Prerequisites** section listing the earlier modules it relies on. If you already know linear algebra, start at Module 04; if you only need probability and statistics, Modules 07–12 stand on their own with light references back to Modules 01–03. See [study-plans.md](study-plans.md) for several paths through the material.
+The parts build on each other, but the dependencies are explicit: every guide has a **Prerequisites** section listing the earlier modules it relies on. If you already know linear algebra, start at Module 04; if you only need probability and statistics, Modules 07–12 stand on their own with light references back to Modules 01–06. See [study-plans.md](study-plans.md) for several paths through the material.
 
 ## Setup
 

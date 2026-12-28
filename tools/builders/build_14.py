@@ -1059,8 +1059,8 @@ nothing, and a channel that flips *all* of them is perfect (just invert the outp
 reduce the error from $0.1$ to $0.0086$ by cutting the rate to one fifth, while capacity says rates up to
 $0.53$ are achievable with vanishing error. Codes with *structure* get more out of each redundant bit:
 Hamming$(7,4)$ adds three parity bits to every four data bits and corrects any single flip (at $p = 0.01$ the
-block error falls from $0.039$ to $0.0020$), and the LDPC and polar codes used in Wi-Fi and 5G come within a
-fraction of a decibel of capacity.
+block error falls from $0.039$ to $0.0020$), and LDPC codes, the kind used in Wi-Fi and 5G, come within a
+fraction of a decibel of capacity when their blocks are long.
 """)
 
 nb.code(r"""

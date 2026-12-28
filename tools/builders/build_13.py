@@ -199,8 +199,8 @@ A model that is linear in its *coefficients* can be as curved as you like in $x$
 by features $\phi(x) = (1, x, x^2, \dots, x^k)$ and run the same least squares. Two things go
 wrong when $k$ is large. Statistically, a degree-9 polynomial through 10 points interpolates
 them exactly and oscillates wildly in between. Numerically, the columns $x^k$ have wildly
-different scales, so the design matrix is badly conditioned (Module 03) unless you
-**standardise** $x$ first.
+different scales and neighbouring ones rise almost in step, so the design matrix is badly
+conditioned (Module 03) unless you **standardise** $x$ first.
 """)
 
 nb.code(r"""
@@ -1483,7 +1483,8 @@ exactly — zero training error, and (Section 3) useless predictions between the
 standardisation uses the population standard deviation (`ddof=0`), the convention of
 `StandardScaler`; whichever you choose, the same `mean` and `std` must be applied to new data,
 which is why the function returns them. The condition-number check shows the numerical reason
-to standardise: on $x \in [0, 10]$ the powers $1$ to $x^5$ span five orders of magnitude.
+to standardise: on $x \in [0, 10]$ the powers $1$ to $x^5$ span five orders of magnitude,
+and neighbouring powers such as $x^4$ and $x^5$ rise almost in step.
 """,
 )
 
@@ -2284,9 +2285,9 @@ Deleting observation $i$ and refitting changes the prediction at $x_i$ by exactl
 $e_i h_{ii}/(1 - h_{ii})$, so the leave-one-out residual is $e_i/(1 - h_{ii})$ — a consequence
 of the Sherman–Morrison formula for a rank-one update of $(X^\top X + \lambda I)^{-1}$. The
 shortcut costs one fit instead of $n$, and for ridge the hat matrix is available from the same
-solve that gives the coefficients; `RidgeCV` uses this identity (and its GCV variant with
-$h_{ii}$ replaced by $\operatorname{tr}(H)/n$). High-leverage points have their residuals
-inflated most, which is why they dominate the LOO error. A frequent slip is to forget that the
+solve that gives the coefficients; `RidgeCV` uses this identity, while generalised
+cross-validation (GCV) replaces each $h_{ii}$ by the average $\operatorname{tr}(H)/n$. High-leverage points have their residuals
+inflated most. A frequent slip is to forget that the
 formula requires the *same* $H$ to produce $\hat y$ and the $h_{ii}$: mixing the OLS hat matrix
 with ridge residuals breaks the identity.
 """,

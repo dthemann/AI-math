@@ -200,7 +200,7 @@ for sigma in (1.05, 1.1, 1.5):
 """)
 
 nb.md(r"""
-About 40.4% of 100,000 proposals survive, within noise of the predicted 40.7%, and the histogram sits on
+About 40.6% of 100,000 proposals survive, within noise of the predicted 40.7%, and the histogram sits on
 the Beta(2, 5) density. The table is the bad news: a proposal only 10% wider than the target accepts one
 proposal in 14,000 at $d = 100$, because the mismatch is raised to the power of the dimension. Rejection
 sampling is a building block for one-dimensional distributions and for *speculative decoding* in LLM
@@ -275,7 +275,7 @@ still (ESS near 9,900) because its shape $e^{-4(x - 4)}$ follows the Gaussian ta
 proposal looks fine at first glance — the estimate is near 1 — but its ESS is a fraction of $n$ and the
 weight histogram has a long right tail: a single sample in the far tail of $\mathcal{N}(0,1)$ carries a weight
 in the thousands, and the variance of such an estimator is infinite. The raw-weight ESS of the first proposal
-(about 9) is a reminder to compute ESS for the quantity you average, $f \cdot w$, when $f$ is zero on most
+(about 7) is a reminder to compute ESS for the quantity you average, $f \cdot w$, when $f$ is zero on most
 of the proposal's support.
 
 **Try it yourself:** move the first proposal to $\mathcal{N}(3, 1)$ and to $\mathcal{N}(6, 1)$ and compare ESS
@@ -342,8 +342,8 @@ nb.md(r"""
 All three routes agree on $\pi \approx (0.4565, 0.2826, 0.2609)$. The distance to $\pi$ shrinks by a factor
 that settles at $|\lambda_2| = 0.473$ per day — after ten days the forecast has forgotten today's weather. The flow matrix
 is not symmetric ($0.0913$ vs $0.0848$), so this chain is stationary but *not* reversible: detailed balance
-is sufficient for stationarity, not necessary. Every sampler in the next sections is built by *imposing*
-detailed balance with respect to the target, which is the easy direction.
+is sufficient for stationarity, not necessary. Metropolis–Hastings and Gibbs sampling in the next sections
+are built by *imposing* detailed balance with respect to the target, which is the easy direction.
 """)
 
 # ---------------------------------------------------------------- 6. Metropolis-Hastings
@@ -563,7 +563,7 @@ plt.tight_layout(); plt.show()
 
 nb.md(r"""
 Gibbs never rejects, yet 5,000 sweeps are worth only about 500 independent draws because consecutive
-samples share 81% of their variance ($\rho^2$). Rotating to the principal axes would make the coordinates
+samples have a correlation of $0.81$ ($\rho^2$). Rotating to the principal axes would make the coordinates
 independent and the sampler exact in one sweep — correlation, not acceptance, is the enemy. The Langevin
 particles, started from a wide cloud, settle onto both modes with the right weights after a few hundred
 gradient-plus-noise steps, and the finite-difference check confirms the score formula. An update of
@@ -633,11 +633,12 @@ print(f"\ngradient of E[z^2] wrt mu at mu = 1 (exact 2):  reparameterisation mea
 nb.md(r"""
 The gap between $\log p(x)$ and the ELBO equals the KL divergence from $q$ to the exact posterior in every
 row, to all printed digits, and the surface peaks exactly at the posterior, where the bound is tight. Note
-the *shape* of the surface: it falls off much faster when $s^2$ is too large than when it is too small —
-the reverse KL is forgiving of an under-dispersed $q$, which is the mode-seeking bias in action. The two
+the *shape* of the surface: it falls off faster when $s^2$ is too large by some factor than when it is too
+small by the same factor (0.29 against 0.16 nats for a factor of 2.5) — the reverse KL is more forgiving of an
+under-dispersed $q$, which is the mode-seeking bias in action. The two
 gradient estimators have the same mean, but the score-function version has about eight times the
-variance; with a neural-network decoder in place of $z^2$ the ratio is far worse, which is why VAEs use the
-reparameterisation trick.
+variance; with many latent dimensions and a neural-network decoder the ratio is usually far worse, which is
+why VAEs use the reparameterisation trick.
 """)
 
 # ---------------------------------------------------------------- 9. VAE
@@ -724,7 +725,9 @@ print(f"first principal component {Vt[0].round(4)}   decoder direction {D_dir.ro
 # the decoder defines p(x) = N(d, D D^T + sigma_x^2 I) exactly (linear-Gaussian model) -> compare ELBO with the true log-likelihood
 cov_model = params["D"] @ params["D"].T + np.exp(2 * params["log_sx"]) * np.eye(2)
 avg_loglik = stats.multivariate_normal(mean=params["d"], cov=cov_model).logpdf(X_vae).mean()
-print(f"average -ELBO per point {history[-1, 0]:.4f}   exact average -log p(x) of the learned decoder {-avg_loglik:.4f}   gap (= avg KL(q || true posterior)) {history[-1, 0] + avg_loglik:.4f}")
+# the loss is quadratic in eps, so its values at eps = +1 and eps = -1 average to its exact mean over eps ~ N(0, 1)
+neg_elbo = np.mean([vae_loss_and_grads(params, X_vae, s * np.ones((n_pts, 1)))[0] for s in (1, -1)])
+print(f"average -ELBO per point {neg_elbo:.4f}   exact average -log p(x) of the learned decoder {-avg_loglik:.4f}   gap (= avg KL(q || true posterior)) {neg_elbo + avg_loglik:.4f}")
 
 fig, axes = plt.subplots(1, 3, figsize=(12, 3.6))
 axes[0].plot(history[:, 0], label="loss = -ELBO"); axes[0].plot(history[:, 1], label="reconstruction"); axes[0].plot(history[:, 2], label="KL")
@@ -742,10 +745,10 @@ nb.md(r"""
 The hand-written gradients match finite differences to six decimals, the decoder direction aligns with
 the first principal component to a cosine of $0.99999$, and the learned $\sigma_x$ recovers the true
 noise level. The linear-Gaussian VAE *is* probabilistic PCA, which is why we can compute the exact
-marginal likelihood of the learned decoder and see that the ELBO sits only a few hundredths of a nat below
+marginal likelihood of the learned decoder and see that the ELBO sits only a few thousandths of a nat below
 it — the amortised Gaussian encoder with a shared variance is nearly the exact posterior here. Generated
 points (decode a prior sample, add decoder noise) land on the data cloud. The KL term stays well above
-zero — the code carries about 1.8 nats of information per point — so there is no posterior collapse.
+zero — the code carries about 1.7 nats of information per point — so there is no posterior collapse.
 
 **Try it yourself:** multiply the KL term by `beta = 5` in the loss (a $\beta$-VAE) and watch
 $\sigma_z$ grow toward 1 while the reconstruction worsens; with `beta = 50` the KL goes to zero and the
@@ -851,7 +854,7 @@ nb.md(r"""
 The one-shot marginal matches the step-by-step chain in mean and variance — that is the closed-form
 $q(x_t \mid x_0)$, and it is what makes training cheap (any noise level in one draw). Run backwards with the
 exact score, 50 small denoising steps turn standard-normal noise into the two data modes with the right
-weights and widths. In a real model the score is not available; the next cell *learns* it.
+weights and nearly the right widths. In a real model the score is not available; the next cell *learns* it.
 
 ### Learning the noise predictor
 
@@ -918,8 +921,9 @@ plt.tight_layout(); plt.show()
 nb.md(r"""
 The learned noise predictor tracks the exact one closely where the data live and deviates only in the far
 tails that the training set never visits, and the samples it generates reproduce both modes with
-approximately the right weights and widths. The loss cannot go to zero: at high noise levels the noise is
-genuinely unpredictable from $x_t$, and the minimum achievable MSE is the posterior variance of
+approximately the right weights and widths. The loss cannot go to zero: at low noise levels the little
+noise hides in the spread of the data, at medium ones $x_t$ does not always show which mode it came from, and the
+minimum achievable MSE is the posterior variance of
 $\varepsilon$ given $x_t$. This is, in miniature, the entire training and sampling loop of a modern image
 diffusion model; the differences are a U-Net or transformer in place of the 64-unit MLP, images in place of
 scalars, and 1,000 steps in place of 50.
@@ -972,8 +976,8 @@ print(f"\n1-D Frechet distance to fresh data: exact-score sampler {fid_from_samp
 """)
 
 nb.md(r"""
-The formula reproduces the hand calculations exactly and recovers the true distance from samples to two
-decimals, but two samples from the same distribution score a small positive number that shrinks like
+The formula reproduces the hand calculations exactly and recovers the true distance from samples to
+within about 4%, but two samples from the same distribution score a small positive number that shrinks like
 $1/n$ — always compare models at the same sample size. Both diffusion samplers score far below the
 pure-noise baseline; the exact-score sampler is better than the learned one, as it should be. Note what the
 metric does *not* see: a Gaussian fit cannot tell a two-mode distribution from a one-mode one with the same
@@ -989,10 +993,10 @@ nb.md(r"""
 - A Markov chain's stationary distribution solves $\pi = \pi P$; detailed balance implies stationarity (not conversely), and $|\lambda_2|$ sets the mixing speed.
 - Metropolis–Hastings accepts with $\min\{1, \tilde p(x')q(x \mid x')/(\tilde p(x)q(x' \mid x))\}$ and satisfies detailed balance for any $\tilde p$; tune the step for 0.2–0.5 acceptance and judge by autocorrelation and ESS, never by acceptance rate alone.
 - Gibbs updates exact conditionals (acceptance 1) but crawls along correlated ridges ($\rho_k = \rho^{2k}$); Langevin dynamics is gradient ascent on $\log p$ plus noise of variance $\epsilon$ and needs only the score.
-- The ELBO is a lower bound on $\log p(x)$ whose gap is $\text{KL}(q \,\|\, p(z \mid x))$ — mode-seeking; the pathwise gradient has far lower variance than the score-function gradient.
+- The ELBO is a lower bound on $\log p(x)$ whose gap is $\text{KL}(q \,\|\, p(z \mid x))$ — mode-seeking; the pathwise gradient usually has far lower variance than the score-function gradient.
 - A VAE minimises reconstruction $+ \frac12\sum(\mu^2 + \sigma^2 - 1 - \log\sigma^2)$ through one reparameterised sample; the linear case is probabilistic PCA.
 - Diffusion: $q(x_t \mid x_0) = \mathcal{N}(\sqrt{\bar\alpha_t}x_0, (1 - \bar\alpha_t)I)$, train on $\|\varepsilon - \varepsilon_\theta(x_t, t)\|^2$, sample by iterated denoising; the noise predictor is the rescaled score and each reverse step has the form of a Langevin step.
-- FID is the Wasserstein-2 distance between Gaussian fits in feature space; it is biased at small $n$ and blind to anything beyond means and covariances.
+- FID is the squared Wasserstein-2 distance between Gaussian fits in feature space; it is biased at small $n$ and blind to anything beyond means and covariances.
 
 **Next:** open `exercises.ipynb` and work through the self-checked problems; the solutions notebook has reference implementations.
 """)
@@ -1927,9 +1931,9 @@ Because the model is conjugate (Module 11), the exact posterior is $\text{Gamma}
     solution_sketch_md=r"""
 The posterior is proportional to $\lambda^{a_0 - 1 + \sum y}e^{-(b_0 + n)\lambda}$, so the sampler only needs
 $\log\tilde p(\lambda) = 38\ln\lambda - 11\lambda$. With a posterior sd of $0.57$, a step of $0.05$ accepts
-about 97% of proposals but has $\tau$ in the hundreds (ESS a few hundred, and its first 200 iterations average
+about 97% of proposals but has $\tau$ in the hundreds (ESS about 35, and its first 200 iterations average
 well below the posterior mean because the chain is still climbing from $\lambda = 1$); a step of $1$ or $3$
-accepts 30–60% and gives $\tau \approx 5$–$8$, ESS around 3,000; a step of $10$ is rejected about 90% of the
+accepts 53% or 23% and gives $\tau \approx 5$–$8$, ESS around 3,000; a step of $10$ is rejected about 90% of the
 time and the ESS falls again. The optimal step is near $2.4\sigma \approx 1.4$. The best chain reproduces the
 exact mean $3.545$ and sd $0.568$ to two decimals, its quantiles match `stats.gamma.ppf`, and
 $P(\lambda > 4 \mid y) \approx 0.21$ agrees with `stats.gamma.sf(4, 39, scale=1/11)` within the ESS-based
